@@ -19,6 +19,8 @@ function positions_ensure(PDO $pdo) {
       $pdo->exec("ALTER TABLE positions ADD COLUMN department_id INT NULL DEFAULT NULL");
       $pdo->exec("ALTER TABLE positions ADD INDEX idx_positions_dept (department_id)");
     }
+    $hasActive = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'positions' AND COLUMN_NAME = 'is_active'")->fetchColumn();
+    if (!$hasActive) $pdo->exec("ALTER TABLE positions ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1");
     // Phong ban theo ten (khong gia dinh id cung).
     $deptId = function ($name) use ($pdo) {
       $s = $pdo->prepare("SELECT id FROM departments WHERE name = ? LIMIT 1");

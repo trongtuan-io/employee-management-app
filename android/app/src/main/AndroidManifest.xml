@@ -114,6 +114,8 @@
         <activity android:name=".ImportSheetActivity" android:exported="false" />
         <activity android:name=".CreateAccountActivity" android:exported="false" />
         <activity android:name=".HrHubActivity" android:exported="false" />
+        <activity android:name=".HrReportsActivity" android:exported="false" />
+        <activity android:name=".BankAccountsActivity" android:exported="false" />
         <activity android:name=".ProposalApprovalActivity" android:exported="false" />
         <activity android:name=".BodDashboardActivity" android:exported="false" />
         <activity android:name=".HrProposalsActivity" android:exported="false" />

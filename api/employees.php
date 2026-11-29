@@ -127,6 +127,7 @@ if ($a === "detail" && $m === "GET") {
       $employee['email'] = null;
       $employee['phone'] = null;
     }
+    if (!hr_employee_actor($me)) unset($employee['citizen_id'], $employee['tax_code'], $employee['bank_account'], $employee['bank_name']);
   }
   unset($employee['password_hash'], $employee['target_role']);
   out($employee);
@@ -144,6 +145,8 @@ if ($a === "create" && $m === "POST") {
 if ($a === "update" && ($m === "PUT" || $m === "POST")) {
   $b=body();$id=(int)($b['id']??$_GET['id']??0);
   $me=require_login($pdo); if($id<=0)err('Thieu id',422);
+  if(array_key_exists('bank_account',$b)||array_key_exists('bank_name',$b))
+      err('Thong tin ngan hang phai do nhan vien gui va HR duyet',403);
   hr_require_migration($pdo);
   $st=$pdo->prepare('SELECT e.*, LOWER(r.name) AS target_role FROM employees e LEFT JOIN roles r ON r.id=e.role_id WHERE e.id=?');
   $st->execute([$id]);$target=$st->fetch(PDO::FETCH_ASSOC);
@@ -151,11 +154,14 @@ if ($a === "update" && ($m === "PUT" || $m === "POST")) {
   if(!employee_can_edit_contact($me,$target))err('Khong co quyen sua ho so',403);
   foreach ($b as $field=>$value) {
     // Gson on Android may send null placeholders for old employment fields.
-    if(in_array($field,['id','requester_id','full_name','email','phone','birth_date','gender','address','direct_manager_id','hire_date','employment_status'],true))continue;
+    if(in_array($field,['id','requester_id','full_name','email','phone','birth_date','gender','address','direct_manager_id','hire_date','employment_status','citizen_id','tax_code','bank_account','probation_end_date'],true))continue;
     if($value!==null)err('Truong '.$field.' can quy trinh rieng',403);
   }
   $self=$id===(int)$me['id'];
   if(!$self && !hr_employee_actor($me) && $me['role']!=='admin')err('Khong co quyen',403);
+  foreach(['citizen_id','tax_code'] as $privateField)
+      if(array_key_exists($privateField,$b) && !hr_employee_actor($me))err('Chi HR duoc cap nhat thong tin dinh danh',403);
+  if(array_key_exists('probation_end_date',$b) && !hr_manager_actor($me))err('Chi Truong phong HR duoc cap nhat han thu viec',403);
   // Normal staff can edit their own contact only; HR can edit administrative profile data.
   if(!hr_manager_actor($me)){
       foreach(['direct_manager_id','hire_date','employment_status'] as $restricted)

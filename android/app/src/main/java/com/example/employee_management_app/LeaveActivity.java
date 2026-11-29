@@ -70,11 +70,14 @@ public class LeaveActivity extends AppCompatActivity {
         String dept = tm.getDepartmentName();
         isManager = "admin".equalsIgnoreCase(role) || "manager".equalsIgnoreCase(role);
         // Hang cho duyet: quan ly thay theo phong, nhan vien HR thay de theo doi (API quyet).
-        canSeeQueue = isManager || "HR".equalsIgnoreCase(dept);
+        canSeeQueue = isManager;
         myId = tm.getUserId();
 
         tvTabMine = findViewById(R.id.tvTabMine);
         tvTabQueue = findViewById(R.id.tvTabQueue);
+        if ("manager".equalsIgnoreCase(role) && "HR".equalsIgnoreCase(dept)) {
+            tvTabQueue.setText("Theo dõi toàn công ty");
+        }
         tvBalance = findViewById(R.id.tvLeaveBalance);
         findViewById(R.id.btnOpenAbsence).setOnClickListener(v ->
                 startActivity(new android.content.Intent(this, AbsenceCalendarActivity.class)));
@@ -105,6 +108,8 @@ public class LeaveActivity extends AppCompatActivity {
             boolean canApprove = item.getTargetRoleId() == 2 ? session.isExecutive()
                     : !staffHr && !otherDept && (!session.isExecutive()
                         || session.getDepartmentName().equals(item.getDeptName()));
+            if ("manager".equalsIgnoreCase(session.getRole()) && "HR".equalsIgnoreCase(session.getDepartmentName()))
+                canApprove = false;
             if (mode == MODE_QUEUE && "pending".equals(item.getStatus()) && item.getEmployeeId() != myId
                     && canApprove)
                 showApproveDialog(item);

@@ -178,7 +178,7 @@ if ($a === "leave-list" && $m === "GET") {
   $me = require_login($pdo);
   $emp = $_GET["employee_id"] ?? "";
   // Nhan vien khong truyen employee_id: mac dinh xem don cua chinh minh (khong phai hang cho duyet).
-  if ($emp === "" && $me["role"] === "staff" && !is_hr($me)) $emp = (string)(int)$me["id"];
+  if ($emp === "" && $me["role"] === "staff") $emp = (string)(int)$me["id"];
   if ($emp !== "") {
     if ((int)$emp !== (int)$me["id"] && !in_array($me["role"], ["admin", "manager"], true)
         && !is_hr($me)) err("Khong co quyen xem don cua nguoi khac", 403);
@@ -217,6 +217,7 @@ if ($a === "leave-list" && $m === "GET") {
 }
 if ($a === "leave-approve" && $m === "POST") {
   $me = require_role($pdo, ["admin", "manager"]); // approved_by lay tu token, client khong tu khai duoc
+  if ($me['role'] === 'manager' && is_hr($me)) err('Truong phong HR chi theo doi, khong duyet don nghi', 403);
   $b = body();
   if (empty($b["id"]) || empty($b["status"])) err("Thieu id/status");
   if (!in_array($b["status"], ["approved", "rejected"], true)) err("status chi duoc la approved/rejected");
@@ -637,7 +638,7 @@ if ($a === "dashboard" && $m === "GET") {
   $me = require_login($pdo);
   // Chi admin xem so lieu TOAN cong ty. Moi manager/staff (ke ca HR va Ke toan)
   // chi thay so lieu phong ban cua minh — cung quy tac siet danh sach nhan vien.
-  if ($me["role"] === "admin" || is_executive($me)) {
+  if ($me["role"] === "admin" || is_executive($me) || is_hr_manager($me)) {
     $total = $pdo->query("SELECT COUNT(*) c FROM employees WHERE status=1")->fetch()["c"];
     $pending = $pdo->query("SELECT COUNT(*) c FROM leave_requests WHERE status='pending'")->fetch()["c"];
     $todayLate = $pdo->query("SELECT COUNT(*) c FROM attendances WHERE work_date=CURDATE() AND status='late'")->fetch()["c"];

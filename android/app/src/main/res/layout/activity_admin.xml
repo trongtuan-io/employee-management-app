@@ -213,6 +213,13 @@
                 android:text="Nghiệp vụ Nhân sự (HR Hub)" />
 
             <Button
+                android:id="@+id/btnHrReports"
+                style="@style/AppButtonSecondary"
+                android:layout_marginTop="10dp"
+                android:visibility="gone"
+                android:text="Báo cáo nhân sự HR" />
+
+            <Button
                 android:id="@+id/btnAdminSalaryOverview"
                 style="@style/AppButtonSecondary"
                 android:layout_marginTop="10dp"

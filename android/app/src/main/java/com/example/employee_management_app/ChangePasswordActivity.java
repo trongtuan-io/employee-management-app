@@ -19,7 +19,15 @@ public class ChangePasswordActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_change_password);
-        findViewById(R.id.btnBackChangePassword).setOnClickListener(v -> finish());
+        boolean forced = TokenManager.getInstance(this).mustChangePassword();
+        Button back = findViewById(R.id.btnBackChangePassword);
+        if (forced) {
+            back.setText("Đăng xuất");
+            ((android.widget.TextView)findViewById(R.id.tvChangePasswordTitle)).setText("Đổi mật khẩu ban đầu");
+            ((android.widget.TextView)findViewById(R.id.tvChangePasswordHint)).setText(
+                    "Bạn cần đổi mật khẩu được cấp trước khi sử dụng ứng dụng.");
+        }
+        back.setOnClickListener(v -> { if (forced) logout(); else finish(); });
 
         etOldPassword = findViewById(R.id.etOldPassword);
         etNewPassword = findViewById(R.id.etNewPassword);
@@ -27,6 +35,17 @@ public class ChangePasswordActivity extends AppCompatActivity {
         btnChangePassword = findViewById(R.id.btnChangePassword);
 
         btnChangePassword.setOnClickListener(v -> changePassword());
+    }
+
+    private void logout() {
+        ApiClient.getClient(this).create(AuthApi.class).logout().enqueue(new Callback<ApiResponse>() {
+            @Override public void onResponse(Call<ApiResponse> c, Response<ApiResponse> r) { }
+            @Override public void onFailure(Call<ApiResponse> c, Throwable t) { }
+        });
+        TokenManager.getInstance(this).clearToken();
+        android.content.Intent login = new android.content.Intent(this, LoginActivity.class);
+        login.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(login);
     }
 
     private void changePassword() {
@@ -69,6 +88,13 @@ public class ChangePasswordActivity extends AppCompatActivity {
                 if (response.isSuccessful() && response.body() != null) {
                     ApiResponse apiResponse = response.body();
                     if (apiResponse.isSuccess()) {
+                        boolean forced = TokenManager.getInstance(ChangePasswordActivity.this).mustChangePassword();
+                        TokenManager.getInstance(ChangePasswordActivity.this).setMustChangePassword(false);
+                        if (forced) {
+                            android.content.Intent home = new android.content.Intent(ChangePasswordActivity.this, HomeActivity.class);
+                            home.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            startActivity(home);
+                        }
                         Toast.makeText(ChangePasswordActivity.this, "Đổi mật khẩu thành công!", Toast.LENGTH_SHORT).show();
                         finish(); // Đóng màn hình, quay về màn hình trước
                     } else {

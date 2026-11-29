@@ -138,7 +138,7 @@ public class HrProposalsActivity extends AppCompatActivity {
         intent.putExtra("WORKFLOW_VERSION",HrUi.n(p.get("workflow_version")));
         intent.putExtra("DRAFT_DEPARTMENT",HrUi.n(person.get("department_id")));
         intent.putExtra("DRAFT_POSITION",HrUi.n(person.get("position_id")));
-        for(String field:new String[]{"username","full_name","email","phone","hire_date"})
+        for(String field:new String[]{"username","full_name","email","phone","hire_date","citizen_id","tax_code"})
             intent.putExtra(field,HrUi.s(person.get(field)));
         intent.putExtra("reason",HrUi.s(p.get("reason")));
         startActivity(intent);

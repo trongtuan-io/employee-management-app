@@ -26,10 +26,11 @@ function hr_create_employee_account(PDO $pdo, array $data, int $roleId, bool $or
     $password=rtrim(strtr(base64_encode(random_bytes(18)),'+/','-_'),'=');
     $deadline=$ordinary?'DATE_ADD(NOW(), INTERVAL 15 DAY)':'NULL';
     $pdo->prepare("INSERT INTO employees(username,password_hash,full_name,phone,email,base_salary,status,
-        role_id,department_id,position_id,hire_date,employment_status,created_at,hr_documents_due_at)
-        VALUES(?,?,?,?,?,0,1,?,?,?,?,'working',NOW(),$deadline)")
+        role_id,department_id,position_id,hire_date,employment_status,created_at,hr_documents_due_at,must_change_password,citizen_id,tax_code)
+        VALUES(?,?,?,?,?,0,1,?,?,?,?,'working',NOW(),$deadline,1,?,?)")
         ->execute([$data['username'],password_hash($password,PASSWORD_BCRYPT),$data['full_name'],
-            $data['phone'],$data['email'],$roleId,$data['department_id'],$data['position_id'],$data['hire_date']]);
+            $data['phone'],$data['email'],$roleId,$data['department_id'],$data['position_id'],$data['hire_date'],
+            $data['citizen_id']??null,$data['tax_code']??null]);
     return ['employee_id'=>(int)$pdo->lastInsertId(),'username'=>$data['username'],'temporary_password'=>$password];
 }
 
@@ -134,6 +135,11 @@ function hr_proposal_payload(PDO $pdo, string $type, array $b, int $workflow = 4
             'hire_date'=>hr_date($b['hire_date']??null),
             'role_id'=>$senior?2:3,
         ];
+        foreach (['citizen_id'=>'/^\d{12}$/','tax_code'=>'/^\d{10}(?:-\d{3})?$/'] as $key=>$pattern) {
+            $value=trim((string)($b[$key]??''));
+            if ($value!=='' && !preg_match($pattern,$value)) err('Thong tin '.$key.' khong hop le',422);
+            $data[$key]=$value===''?null:$value;
+        }
         return [null,null,$data];
     }
     $id=filter_var($b['employee_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);

@@ -184,10 +184,13 @@ public class ProfileActivity extends AppCompatActivity {
                 HrUi.managerHr(this) ? HrPersonnelProposalActivity.class : HrProposalsActivity.class));
         findViewById(R.id.btnHrHistory).setVisibility(hrMember ? View.VISIBLE : View.GONE);
         findViewById(R.id.btnHrHistory).setOnClickListener(v -> openHr(HrHistoryActivity.class));
+        findViewById(R.id.btnProfileBank).setOnClickListener(v ->
+                startActivity(new Intent(this, BankAccountsActivity.class)));
     }
 
     @Override protected void onResume() {
         super.onResume();
+        if (loadedProfile != null && !loading && !saving) loadProfile();
         TextView progress=findViewById(R.id.tvHrDocumentProgress);
         if(progress==null || targetId<=0 || (targetId!=myId && !HrUi.hr(this))) return;
         HrUi.call(this,HrUi.api(this).documentSummary(targetId),data->{
@@ -295,6 +298,20 @@ public class ProfileActivity extends AppCompatActivity {
                             ProfileValidation.display(d.getCreatedAt()));
                     ((TextView) findViewById(R.id.tvProfileHireDate)).setText(
                             ProfileValidation.display(d.getHireDate()));
+                    View identityCard = findViewById(R.id.cardProfileIdentity);
+                    identityCard.setVisibility(targetId == myId || hrRole ? View.VISIBLE : View.GONE);
+                    findViewById(R.id.btnProfileBank).setVisibility(
+                            targetId == myId ? View.VISIBLE : View.GONE);
+                    if (identityCard.getVisibility() == View.VISIBLE) {
+                        ((TextView) findViewById(R.id.tvProfileCitizenId)).setText(
+                                ProfileValidation.display(d.getCitizenId()));
+                        ((TextView) findViewById(R.id.tvProfileTaxCode)).setText(
+                                ProfileValidation.display(d.getTaxCode()));
+                        ((TextView) findViewById(R.id.tvProfileBankName)).setText(
+                                ProfileValidation.display(d.getBankName()));
+                        ((TextView) findViewById(R.id.tvProfileBankAccount)).setText(
+                                ProfileValidation.display(d.getBankAccount()));
+                    }
                     etHireDate.setText(ProfileValidation.text(d.getHireDate()));
                     selectLookupValues();
                     // Employment data is read-only until the shared BOD approval API is agreed.

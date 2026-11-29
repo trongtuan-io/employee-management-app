@@ -19,7 +19,7 @@ import java.util.Map;
 public class HrDetailsActivity extends AppCompatActivity {
     private static final String[] GENDER_VALUES={"","male","female","other"};
     private int employeeId;
-    private EditText dob, address, hire;
+    private EditText dob, address, hire, citizenId, taxCode, probationEnd;
     private Spinner genderSpinner;
     private Spinner managerSpinner, employmentSpinner;
     private TextView companyInfo;
@@ -50,6 +50,14 @@ public class HrDetailsActivity extends AppCompatActivity {
         genderAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         genderSpinner.setAdapter(genderAdapter);
         address = HrUi.input(root, "Địa chỉ");
+        if (HrUi.hr(this)) {
+            HrUi.section(root, "Thông tin định danh và thuế");
+            citizenId = HrUi.input(root, "CCCD (12 chữ số)");
+            taxCode = HrUi.input(root, "Mã số thuế (10 chữ số, có thể thêm -xxx)");
+            citizenId.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            citizenId.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12)});
+            taxCode.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(14)});
+        }
         HrUi.label(root, "Quản lý trực tiếp (không bắt buộc)");
         managerSpinner = new Spinner(this);
         root.addView(managerSpinner);
@@ -61,6 +69,10 @@ public class HrDetailsActivity extends AppCompatActivity {
         managerSpinner.setEnabled(false);
         hire = HrUi.input(root, "Ngày vào làm — chạm để chọn (Trưởng phòng HR)");
         attachDatePicker(hire);
+        if (hrManager) {
+            probationEnd = HrUi.input(root, "Ngày hết thử việc — chạm để chọn");
+            attachDatePicker(probationEnd);
+        }
         HrUi.label(root, "Trạng thái làm việc");
         employmentSpinner = new Spinner(this);
         root.addView(employmentSpinner);
@@ -157,6 +169,9 @@ public class HrDetailsActivity extends AppCompatActivity {
             genderSpinner.setSelection(genderIndex);
             address.setText(HrUi.s(p.get("address")));
             hire.setText(HrUi.s(p.get("hire_date")));
+            if (citizenId != null) citizenId.setText(HrUi.s(p.get("citizen_id")));
+            if (taxCode != null) taxCode.setText(HrUi.s(p.get("tax_code")));
+            if (probationEnd != null) probationEnd.setText(HrUi.s(p.get("probation_end_date")));
             originalManagerId = HrUi.n(p.get("direct_manager_id"));
             originalEmployment = HrUi.s(p.get("employment_status"));
             showEmploymentStatus(originalEmployment);
@@ -181,7 +196,10 @@ public class HrDetailsActivity extends AppCompatActivity {
         body.put("birth_date", birthValue);
         body.put("gender", selectedGender());
         body.put("address", nil(address));
+        if (citizenId != null) body.put("citizen_id", nil(citizenId));
+        if (taxCode != null) body.put("tax_code", nil(taxCode));
         if (hrManager) {
+            body.put("probation_end_date", nil(probationEnd));
             if (managersLoaded && managerSpinner.getSelectedItemPosition() >= 0) {
                 int managerId = managerIds.get(managerSpinner.getSelectedItemPosition());
                 if (managerId != originalManagerId) body.put("direct_manager_id", managerId == 0 ? null : managerId);

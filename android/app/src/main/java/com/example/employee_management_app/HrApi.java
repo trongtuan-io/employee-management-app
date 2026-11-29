@@ -16,6 +16,10 @@ import retrofit2.http.Streaming;
 /** HR-only endpoints. BOD approvals are intentionally not exposed here. */
 public interface HrApi {
     @GET("employees.php?action=detail") Call<Map<String,Object>> profile(@Query("id") int id);
+    @GET("bank_accounts.php?action=mine") Call<Map<String,Object>> bankMine();
+    @POST("bank_accounts.php?action=submit") Call<Map<String,Object>> submitBank(@Body Map<String,Object> body);
+    @GET("bank_accounts.php?action=pending") Call<Map<String,Object>> pendingBanks();
+    @POST("bank_accounts.php?action=review") Call<Map<String,Object>> reviewBank(@Body Map<String,Object> body);
     @POST("employees.php?action=update") Call<Map<String,Object>> updateProfile(@Body Map<String,Object> fields);
     @GET("hr_proposals.php?action=list") Call<Map<String,Object>> proposals();
     @POST("hr_proposals.php?action=create") Call<Map<String,Object>> createProposal(@Body Map<String,Object> body);

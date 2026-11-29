@@ -48,6 +48,10 @@ public class LoginResponse {
         private String departmentName;
         @SerializedName("can_approve_bod")
         private boolean canApproveBod;
+        @SerializedName("must_change_password")
+        private int mustChangePassword;
+
+        public boolean mustChangePassword() { return mustChangePassword == 1; }
 
         public boolean canApproveBod() {
             return canApproveBod;

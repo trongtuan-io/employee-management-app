@@ -11,6 +11,7 @@ public class TokenManager {
     private static final String KEY_DEPT = "user_department";
     private static final String KEY_DEPT_ID = "user_department_id";
     private static final String KEY_CAN_APPROVE_BOD = "can_approve_bod";
+    private static final String KEY_FORCE_PASSWORD = "force_password_change";
 
     private SharedPreferences prefs;
     private static TokenManager instance;
@@ -60,6 +61,8 @@ public class TokenManager {
     public String getDepartmentName() {
         return prefs.getString(KEY_DEPT, null);
     }
+    public void setMustChangePassword(boolean required) { prefs.edit().putBoolean(KEY_FORCE_PASSWORD, required).commit(); }
+    public boolean mustChangePassword() { return prefs.getBoolean(KEY_FORCE_PASSWORD, false); }
 
     public int getDepartmentId() {
         return prefs.getInt(KEY_DEPT_ID, 0);
@@ -90,6 +93,6 @@ public class TokenManager {
     }
 
     public void clearToken() {
-        prefs.edit().remove(KEY_TOKEN).remove(KEY_USER_ID).remove(KEY_ROLE).remove(KEY_DEPT).remove(KEY_DEPT_ID).remove(KEY_CAN_APPROVE_BOD).apply();
+        prefs.edit().remove(KEY_TOKEN).remove(KEY_USER_ID).remove(KEY_ROLE).remove(KEY_DEPT).remove(KEY_DEPT_ID).remove(KEY_CAN_APPROVE_BOD).remove(KEY_FORCE_PASSWORD).apply();
     }
 }

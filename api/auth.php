@@ -51,7 +51,7 @@ if ($a === "register" && $m === "POST") {
       $dep=hr_fk($pdo,'departments',$b['department_id']??null);
       try{
           $pdo->beginTransaction();
-          $stmt=$pdo->prepare('INSERT INTO employees(username,password_hash,full_name,phone,email,base_salary,status,role_id,department_id) VALUES(?,?,?,?,?,0,1,1,?)');
+          $stmt=$pdo->prepare('INSERT INTO employees(username,password_hash,full_name,phone,email,base_salary,status,role_id,department_id,must_change_password) VALUES(?,?,?,?,?,0,1,1,?,1)');
           $stmt->execute([$username,password_hash($b['password'],PASSWORD_BCRYPT),$name,empty($b['phone'])?null:employee_phone($b['phone']),$email,$dep]);
           $id=(int)$pdo->lastInsertId();
           hr_record_history($pdo,(int)$me['id'],$id,'account.admin.created',null,['technical_admin'=>true,'username'=>$username]);
@@ -78,7 +78,7 @@ if ($a === "change-password" && $m === "POST") {
   if (!is_string($b["new_password"] ?? null) || strlen($b["new_password"]) < 6) err("Mat khau moi it nhat 6 ky tu");
   if ($b["new_password"] === ($b["old_password"] ?? null)) err("Mat khau moi phai khac mat khau cu");
   $new = password_hash($b["new_password"], PASSWORD_BCRYPT);
-  $pdo->prepare("UPDATE employees SET password_hash=? WHERE id=?")->execute([$new, $b["employee_id"]]);
+  $pdo->prepare("UPDATE employees SET password_hash=?, must_change_password=0 WHERE id=?")->execute([$new, $b["employee_id"]]);
   // Doi mat khau xong: thu hoi cac phien dang nhap KHAC cua tai khoan (giu phien hien tai).
   $pdo->prepare("DELETE FROM api_tokens WHERE employee_id=? AND token_hash<>?")
       ->execute([$me["id"], hash("sha256", auth_bearer_token())]);
@@ -157,7 +157,7 @@ if ($a === "reset-password" && $m === "POST") {
   $r = $stmt->fetch(PDO::FETCH_ASSOC);
   if (!$r) err("Phien doi mat khau het han, vui long lam lai", 401);
   $hash = password_hash($b["new_password"], PASSWORD_BCRYPT);
-  $pdo->prepare("UPDATE employees SET password_hash=? WHERE email=?")->execute([$hash, $r["email"]]);
+  $pdo->prepare("UPDATE employees SET password_hash=?, must_change_password=0 WHERE email=?")->execute([$hash, $r["email"]]);
   $pdo->prepare("UPDATE password_resets SET used=1 WHERE id=?")->execute([$r["id"]]);
   // Dat lai mat khau xong: thu hoi MOI phien dang nhap cua tai khoan (phai dang nhap lai).
   $pdo->prepare("DELETE tk FROM api_tokens tk JOIN employees e ON tk.employee_id=e.id WHERE e.email=?")->execute([$r["email"]]);

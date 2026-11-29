@@ -7,6 +7,7 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.Toast;
 
@@ -28,7 +29,7 @@ public class CreateAccountActivity extends AppCompatActivity {
     private EditText etUsername, etPassword, etFullName, etPhone, etEmail;
     private Spinner spRole, spDept, spPosition;
     private Button btnCreate;
-    private EditText etReason, etHireDate;
+    private EditText etReason, etHireDate, etCitizenId, etTaxCode;
     private final List<DepartmentListResponse.Item> deptChoices = new ArrayList<>();
     private final List<PositionListResponse.Item> positionChoices = new ArrayList<>();
     private Call<PositionListResponse> positionsCall;
@@ -65,15 +66,14 @@ public class CreateAccountActivity extends AppCompatActivity {
         spRole = findViewById(R.id.spNewRole);
         btnCreate = findViewById(R.id.btnDoCreateAccount);
         if(!sysAdmin){
-            ViewGroup parent = (ViewGroup) btnCreate.getParent();
-            int idx = parent.indexOfChild(btnCreate);
-            etReason = new EditText(this); etReason.setHint("Lý do tuyển dụng (bắt buộc)");
-            etReason.setSingleLine(true);
-            parent.addView(etReason,idx++);
-            etHireDate = new EditText(this);
-            etHireDate.setSingleLine(true);
-            etHireDate.setHint("Ngày vào làm (YYYY-MM-DD, nếu có)");
-            parent.addView(etHireDate,idx);
+            LinearLayout parent = (LinearLayout) btnCreate.getParent();
+            etCitizenId = addInputBeforeButton(parent,"CCCD (12 chữ số)");
+            etTaxCode = addInputBeforeButton(parent,"Mã số thuế (10 chữ số, có thể thêm -xxx)");
+            etCitizenId.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            etCitizenId.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12)});
+            etTaxCode.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(14)});
+            etReason = addInputBeforeButton(parent,"Lý do tuyển dụng (bắt buộc)");
+            etHireDate = addInputBeforeButton(parent,"Ngày vào làm (YYYY-MM-DD, nếu có)");
             btnCreate.setText("Lưu nháp và mở giấy tờ");
             Intent draft = getIntent();
             draftId = draft.getIntExtra("DRAFT_ID", 0);
@@ -87,6 +87,8 @@ public class CreateAccountActivity extends AppCompatActivity {
             etPhone.setText(draft.getStringExtra("phone"));
             etReason.setText(draft.getStringExtra("reason"));
             etHireDate.setText(draft.getStringExtra("hire_date"));
+            etCitizenId.setText(draft.getStringExtra("citizen_id"));
+            etTaxCode.setText(draft.getStringExtra("tax_code"));
         }
 
         // HR creates candidate proposals only; server derives approval level from position.
@@ -111,6 +113,13 @@ public class CreateAccountActivity extends AppCompatActivity {
 
         loadDepartments();
         btnCreate.setOnClickListener(v -> doCreate());
+    }
+
+    private EditText addInputBeforeButton(LinearLayout parent,String hint){
+        EditText input=HrUi.input(parent,hint);
+        parent.removeView(input);
+        parent.addView(input,parent.indexOfChild(btnCreate));
+        return input;
     }
 
     private void loadDepartments() {
@@ -259,6 +268,8 @@ public class CreateAccountActivity extends AppCompatActivity {
             b.put("phone",phone.isEmpty()?null:phone);
             b.put("department_id",deptId);b.put("position_id",posId);b.put("reason",reason);
             b.put("hire_date",etHireDate.getText().toString().trim());
+            b.put("citizen_id",etCitizenId.getText().toString().trim());
+            b.put("tax_code",etTaxCode.getText().toString().trim());
             if(draftId>0){
                 b.put("id",draftId);
                 b.put("version",draftVersion);

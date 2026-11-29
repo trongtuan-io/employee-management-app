@@ -29,7 +29,7 @@ public class LoginActivity extends AppCompatActivity {
         // ApiClient bat 401 va dua ve lai man nay.
         TokenManager tm = TokenManager.getInstance(this);
         if (tm.getToken() != null && !tm.getToken().isEmpty() && tm.getUserId() > 0) {
-            startActivity(new Intent(this, HomeActivity.class));
+            startActivity(new Intent(this, tm.mustChangePassword() ? ChangePasswordActivity.class : HomeActivity.class));
             finish();
             return;
         }
@@ -84,11 +84,13 @@ public class LoginActivity extends AppCompatActivity {
                                 loginResponse.getData().getDepartmentName(),
                                 loginResponse.getData().getDepartmentId(),
                                 loginResponse.getData().canApproveBod());
+                        TokenManager.getInstance(LoginActivity.this).setMustChangePassword(loginResponse.getData().mustChangePassword());
                         boolean isManagerRole = role.equalsIgnoreCase("admin") || role.equalsIgnoreCase("manager");
                         Toast.makeText(LoginActivity.this,
                                 isManagerRole ? "Chào mừng Quản trị viên!" : "Chào mừng Nhân viên!",
                                 Toast.LENGTH_SHORT).show();
-                        Intent intent = new Intent(LoginActivity.this, HomeActivity.class);
+                        Intent intent = new Intent(LoginActivity.this,
+                                loginResponse.getData().mustChangePassword() ? ChangePasswordActivity.class : HomeActivity.class);
                         intent.putExtra("USERNAME", loginResponse.getData().getUsername());
                         intent.putExtra("ROLE", role);
                         startActivity(intent);

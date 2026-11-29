@@ -51,7 +51,7 @@ function hr_employee(PDO $pdo, int $id): array {
 }
 function hr_profile_changes(PDO $pdo, array $input, array $existing): array {
     // Strict whitelist. Technical role/salary/department/position/termination cannot be changed here.
-    $fields=['full_name','email','phone','birth_date','gender','address','direct_manager_id'];
+    $fields=['full_name','email','phone','birth_date','gender','address','direct_manager_id','citizen_id','tax_code','probation_end_date'];
     $disallowed=['role_id','base_salary','department_id','position_id','status','termination_effective_date','password_hash','insurance_salary','dependents'];
     foreach ($disallowed as $name) if (array_key_exists($name,$input) && $input[$name] !== null) err('Truong '.$name.' can quy trinh rieng',403);
     $changes=[];
@@ -65,6 +65,9 @@ function hr_profile_changes(PDO $pdo, array $input, array $existing): array {
             case 'birth_date': $v=hr_date($v); if($v && $v>date('Y-m-d'))err('Ngay sinh o tuong lai',422); break;
             case 'gender': if(!in_array($v,['male','female','other',null],true))err('Gioi tinh khong hop le',422); break;
             case 'address': if($v!==null && (!is_string($v) || hr_length(trim($v))>500))err('Dia chi qua dai',422); $v=$v===null?null:trim($v); break;
+            case 'citizen_id': if($v!==null && $v!=='' && (!is_string($v) || !preg_match('/^\d{12}$/',$v)))err('CCCD phai gom 12 chu so',422); $v=$v===''?null:$v; break;
+            case 'tax_code': if($v!==null && $v!=='' && (!is_string($v) || !preg_match('/^\d{10}(?:-\d{3})?$/',$v)))err('MST phai gom 10 chu so, co the kem -xxx',422); $v=$v===''?null:$v; break;
+            case 'probation_end_date': $v=hr_date($v); break;
             case 'direct_manager_id': $v=hr_fk($pdo,'employees',$v); if($v !== null && (string)$v !== (string)($existing['direct_manager_id']??'')) hr_validate_direct_manager($pdo,$v,(int)$existing['id']); break;
         }
         if ((string)($existing[$field]??'') !== (string)($v??'')) $changes[$field]=$v;
@@ -78,6 +81,10 @@ function hr_profile_changes(PDO $pdo, array $input, array $existing): array {
         if ($dob !== null && $dob !== '' && $hire !== null && $hire !== ''
             && !hr_at_least_18_at_hire($dob,$hire))
             err('Ngay vao lam phai tu ngay du 18 tuoi', 422);
+    }
+    if (array_key_exists('probation_end_date',$changes) && $changes['probation_end_date'] !== null) {
+        $hire=$existing['hire_date']??null;
+        if ($hire && $changes['probation_end_date'] < $hire) err('Ngay het thu viec khong duoc truoc ngay vao lam',422);
     }
     return $changes;
 }

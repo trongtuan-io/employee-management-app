@@ -10,6 +10,8 @@ import retrofit2.http.Query;
 import retrofit2.http.Header;
 
 public interface EmployeeApi {
+    @GET("hr_reports.php?action=overview")
+    Call<com.google.gson.JsonObject> getHrReports(@Query("year") int year, @Query("month") int month);
     @GET("proposals.php?action=access")
     Call<ApiResponse> getProposalAccess();
 

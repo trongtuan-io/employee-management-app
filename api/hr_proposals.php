@@ -141,7 +141,8 @@ if($a==='activate'&&$m==='POST'){
         if($check->fetchColumn())hr_flow_error('Nhan vien da ton tai',409);
         $account=hr_create_employee_account($pdo,['username'=>$username,'email'=>$email,'full_name'=>$name,
             'phone'=>empty($data['phone'])?null:employee_phone($data['phone']),'department_id'=>$dep,
-            'position_id'=>$position,'hire_date'=>hr_date($data['hire_date']??null)],
+            'position_id'=>$position,'hire_date'=>hr_date($data['hire_date']??null),
+            'citizen_id'=>$data['citizen_id']??null,'tax_code'=>$data['tax_code']??null],
             $expectedRole,$v>=3 && $expectedRole===3);
         $employeeId=$account['employee_id'];
         $pdo->prepare("UPDATE hr_proposals SET employee_id=?,status='activated',applied_at=NOW(),version=version+1,reservation_username=NULL,reservation_email=NULL WHERE id=?")

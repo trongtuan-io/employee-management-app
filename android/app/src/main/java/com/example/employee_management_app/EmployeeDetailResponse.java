@@ -31,6 +31,10 @@ public class EmployeeDetailResponse {
         private int position_id;
         private String created_at;
         private String hire_date;
+        private String citizen_id;
+        private String tax_code;
+        private String bank_account;
+        private String bank_name;
 
         @SerializedName("avatar_url")
         private String avatarUrl;
@@ -54,6 +58,10 @@ public class EmployeeDetailResponse {
         public int getPositionId() { return position_id; }
         public String getCreatedAt() { return created_at; }
         public String getHireDate() { return hire_date; }
+        public String getCitizenId() { return citizen_id; }
+        public String getTaxCode() { return tax_code; }
+        public String getBankAccount() { return bank_account; }
+        public String getBankName() { return bank_name; }
         public String getDeptName() { return deptName; }
         public String getPositionName() { return positionName; }
     }

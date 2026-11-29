@@ -1,0 +1,23 @@
+<?php
+require_once __DIR__.'/db.php';
+require_once __DIR__.'/auth_guard.php';
+require_once __DIR__.'/hr_employee_policy.php';
+$me=require_login($pdo);
+if (!hr_manager_actor($me)) err('Chi Truong phong HR duoc xem bao cao',403);
+if (($_GET['action']??'') !== 'overview' || $_SERVER['REQUEST_METHOD'] !== 'GET') err('Unknown report action',404);
+$year=filter_var($_GET['year']??date('Y'),FILTER_VALIDATE_INT);
+$month=filter_var($_GET['month']??date('n'),FILTER_VALIDATE_INT);
+if ($year<2000 || $year>2100 || $month<1 || $month>12) err('Thang/nam khong hop le',422);
+$start=sprintf('%04d-01-01',$year);$end=sprintf('%04d-01-01',$year+1);
+$hire=$pdo->prepare('SELECT MONTH(hire_date) AS month,COUNT(*) AS total FROM employees WHERE role_id<>1 AND hire_date>=? AND hire_date<? AND hire_date<=CURDATE() GROUP BY MONTH(hire_date)');
+$hire->execute([$start,$end]);
+$left=$pdo->prepare("SELECT MONTH(termination_effective_date) AS month,COUNT(*) AS total FROM employees WHERE role_id<>1 AND termination_effective_date>=? AND termination_effective_date<? AND termination_effective_date<=CURDATE() GROUP BY MONTH(termination_effective_date)");
+$left->execute([$start,$end]);
+$series=[];for($i=1;$i<=12;$i++)$series[$i]=['month'=>$i,'hired'=>0,'left'=>0];
+foreach($hire->fetchAll(PDO::FETCH_ASSOC) as $r)$series[(int)$r['month']]['hired']=(int)$r['total'];
+foreach($left->fetchAll(PDO::FETCH_ASSOC) as $r)$series[(int)$r['month']]['left']=(int)$r['total'];
+$probation=$pdo->query("SELECT e.id,e.full_name,d.name AS department_name,e.probation_end_date FROM employees e LEFT JOIN departments d ON d.id=e.department_id WHERE e.status=1 AND e.employment_status='probation' AND e.probation_end_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(),INTERVAL 30 DAY) ORDER BY e.probation_end_date,e.full_name")->fetchAll(PDO::FETCH_ASSOC);
+$ms=sprintf('%04d-%02d-01',$year,$month);$next=(new DateTimeImmutable($ms))->modify('+1 month')->format('Y-m-d');
+$late=$pdo->prepare("SELECT d.name AS department_name,COUNT(*) AS attendance_count,SUM(a.status='late') AS late_count,ROUND(100*SUM(a.status='late')/COUNT(*),1) AS late_percent FROM attendances a JOIN employees e ON e.id=a.employee_id JOIN departments d ON d.id=e.department_id WHERE a.work_date>=? AND a.work_date<? GROUP BY d.id,d.name ORDER BY late_percent DESC,d.name");
+$late->execute([$ms,$next]);
+out(['year'=>$year,'month'=>$month,'movement'=>array_values($series),'probation_ending'=>$probation,'late_by_department'=>$late->fetchAll(PDO::FETCH_ASSOC)]);

@@ -53,6 +53,11 @@ public class AdminActivity extends AppCompatActivity {
         // Tao tai khoan chi cho admin/manager; NV phong HR/Ke toan vao duoc man
         // Tong quan qua menu day du nhung khong thay nut nay (API cung se chan).
         String myRole = TokenManager.getInstance(this).getRole();
+        boolean managerHr = "manager".equalsIgnoreCase(myRole)
+                && "HR".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName());
+        Button btnHrReports = findViewById(R.id.btnHrReports);
+        btnHrReports.setVisibility(managerHr ? View.VISIBLE : View.GONE);
+        btnHrReports.setOnClickListener(v -> startActivity(new Intent(this, HrReportsActivity.class)));
         if (btnCreateAccount != null) {
             boolean hrManager = "manager".equalsIgnoreCase(myRole)
                     && "HR".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName());
@@ -343,7 +348,10 @@ public class AdminActivity extends AppCompatActivity {
                     tvTotalStaff.setText(String.valueOf(s.getTotalActive()));
                     tvPendingLeaves.setText(String.valueOf(s.getPendingLeaves()));
                     tvLateToday.setText(String.valueOf(s.getLateToday()));
-                    btnApprove.setText("Duyệt nghỉ phép (" + s.getPendingLeaves() + " đơn chờ)");
+                    boolean managerHr = "manager".equalsIgnoreCase(TokenManager.getInstance(AdminActivity.this).getRole())
+                            && "HR".equalsIgnoreCase(TokenManager.getInstance(AdminActivity.this).getDepartmentName());
+                    btnApprove.setText((managerHr ? "Theo dõi đơn chờ duyệt toàn công ty (" : "Duyệt nghỉ phép (")
+                            + s.getPendingLeaves() + " đơn chờ)");
                 } else {
                     Toast.makeText(AdminActivity.this,
                             ApiError.message(r, "Không tải được số liệu tổng quan"), Toast.LENGTH_SHORT).show();

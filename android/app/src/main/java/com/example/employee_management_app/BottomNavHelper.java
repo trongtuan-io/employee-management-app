@@ -20,6 +20,10 @@ public class BottomNavHelper {
                 && "HR".equalsIgnoreCase(TokenManager.getInstance(activity).getDepartmentName());
         nav.inflateMenu(isManager ? R.menu.bottom_nav_admin
                 : hrStaff ? R.menu.bottom_nav_hr : R.menu.bottom_nav_staff);
+        if ("manager".equalsIgnoreCase(role)
+                && "HR".equalsIgnoreCase(TokenManager.getInstance(activity).getDepartmentName())) {
+            nav.getMenu().findItem(R.id.nav_leave).setTitle("Theo dõi đơn");
+        }
         nav.setBackgroundColor(android.graphics.Color.WHITE);
         nav.setItemIconTintList(activity.getColorStateList(R.color.bottom_nav_colors));
         nav.setItemTextColor(activity.getColorStateList(R.color.bottom_nav_colors));

@@ -47,7 +47,7 @@ function current_user(PDO $pdo) {
   $t = auth_bearer_token();
   if ($t === "") return null;
   auth_ensure_table($pdo);
-  $stmt = $pdo->prepare("SELECT e.id, e.username, e.full_name, e.department_id, e.position_id, e.status, LOWER(r.name) AS role,
+  $stmt = $pdo->prepare("SELECT e.id, e.username, e.full_name, e.department_id, e.position_id, e.status, e.must_change_password, LOWER(r.name) AS role,
       d.name AS department_name, p.title AS position_name
     FROM employees e
     LEFT JOIN roles r ON r.id = e.role_id
@@ -65,6 +65,10 @@ function current_user(PDO $pdo) {
 function require_login(PDO $pdo) {
   $u = current_user($pdo);
   if (!$u) err("Chua dang nhap hoac phien dang nhap het han", 401);
+  if ((int)$u['must_change_password'] === 1 && !(
+      basename($_SERVER['SCRIPT_NAME'] ?? '') === 'auth.php'
+      && in_array($_GET['action'] ?? '', ['change-password','logout'], true)))
+      err('Can doi mat khau ban dau truoc khi tiep tuc', 403);
   return $u;
 }
 
