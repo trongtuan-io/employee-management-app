@@ -2,8 +2,10 @@ package com.example.employee_management_app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.InputType;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -16,6 +18,7 @@ public class LoginActivity extends AppCompatActivity {
     private EditText etUsername;
     private EditText etPassword;
     private Button btnLogin;
+    private boolean passwordVisible;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,6 +39,20 @@ public class LoginActivity extends AppCompatActivity {
         etUsername = findViewById(R.id.etUsername);
         etPassword = findViewById(R.id.etPassword);
         btnLogin = findViewById(R.id.btnLogin);
+
+        // Icon con mat Hien/An mat khau: doi inputType + icon, giu nguyen vi tri con tro.
+        ImageButton btnTogglePassword = findViewById(R.id.btnTogglePassword);
+        btnTogglePassword.setOnClickListener(v -> {
+            passwordVisible = !passwordVisible;
+            int cursor = etPassword.getSelectionEnd();
+            etPassword.setInputType(passwordVisible
+                    ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            if (cursor >= 0) etPassword.setSelection(cursor);
+            btnTogglePassword.setImageResource(passwordVisible
+                    ? R.drawable.ic_visibility_off : R.drawable.ic_visibility);
+            btnTogglePassword.setContentDescription(passwordVisible ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+        });
 
         findViewById(R.id.tvForgotPassword).setOnClickListener(v ->
                 startActivity(new Intent(LoginActivity.this, ForgotPasswordActivity.class)));
@@ -61,10 +78,12 @@ public class LoginActivity extends AppCompatActivity {
                         LoginResponse loginResponse = response.body();
                         String role = loginResponse.getData().getRole() != null
                                 ? loginResponse.getData().getRole() : "staff";
-                        // Luu ca phien trong mot lan ghi (token + id + role + phong ban + dept_id + username).
+                        // Luu ca phien trong mot lan ghi (token + id + role + phong ban).
                         TokenManager.getInstance(LoginActivity.this).saveSession(
                                 loginResponse.getToken(), loginResponse.getData().getId(), role,
-                                loginResponse.getData().getDepartmentName(), loginResponse.getData().getDepartmentId(),
+                                loginResponse.getData().getDepartmentName(),
+                                loginResponse.getData().getDepartmentId(),
+                                loginResponse.getData().canApproveBod(),
                                 loginResponse.getData().getUsername());
                         boolean isManagerRole = role.equalsIgnoreCase("admin") || role.equalsIgnoreCase("manager");
                         Toast.makeText(LoginActivity.this,

@@ -141,7 +141,7 @@ public class SalaryDetailActivity extends AppCompatActivity {
         findViewById(R.id.btnAdjustSalary).setVisibility(finalized ? View.GONE : View.VISIBLE);
         // Nut Chot chi hien voi Ke toan truong/Admin (NV Ke toan chi soan nhap).
         findViewById(R.id.btnFinalizeSalary).setVisibility(!finalized && canFinalize ? View.VISIBLE : View.GONE);
-        findViewById(R.id.btnUnfinalizeSalary).setVisibility(finalized && isAdmin ? View.VISIBLE : View.GONE);
+        findViewById(R.id.btnUnfinalizeSalary).setVisibility(finalized && !paid && isAdmin ? View.VISIBLE : View.GONE);
         // Tra luong / Giai ngan: BAT BUOC phai đuoc GIAM DOC PHE DUYET (bodApproved = true)!
         android.widget.Button btnPaid = findViewById(R.id.btnPaidSalary);
         btnPaid.setVisibility(finalized && bodApproved && canFinalize ? View.VISIBLE : View.GONE);
@@ -159,6 +159,7 @@ public class SalaryDetailActivity extends AppCompatActivity {
                             ni.putExtra(EXTRA_PREFIX + "full_name", it.getFullName());
                             ni.putExtra(EXTRA_PREFIX + "month", it.getMonth());
                             ni.putExtra(EXTRA_PREFIX + "finalized", it.isFinalized());
+                            ni.putExtra(EXTRA_PREFIX + "bod_approved", it.isBodApproved());
                             ni.putExtra(EXTRA_PREFIX + "full_base_salary", it.getFullBaseSalary());
                             ni.putExtra(EXTRA_PREFIX + "work_days", it.getWorkDays());
                             ni.putExtra(EXTRA_PREFIX + "standard_days", it.getStandardDays());

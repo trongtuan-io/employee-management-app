@@ -39,8 +39,6 @@ function auth_bearer_token() {
     elseif (isset($hs["authorization"])) $h = $hs["authorization"];
   }
   if (stripos($h, "Bearer ") === 0) return trim(substr($h, 7));
-  // Fallback: accept token from request parameters (?token=...)
-  if (!empty($_REQUEST["token"])) return trim($_REQUEST["token"]);
   return "";
 }
 
@@ -54,7 +52,8 @@ function current_user(PDO $pdo) {
     FROM employees e
     LEFT JOIN roles r ON r.id = e.role_id
     LEFT JOIN departments d ON d.id = e.department_id
-    LEFT JOIN positions p ON p.id = e.position_id
+    LEFT JOIN positions p ON p.id=e.position_id AND p.is_active=1
+    AND (p.department_id IS NULL OR p.department_id=e.department_id)
     JOIN api_tokens tk ON tk.employee_id = e.id
     WHERE tk.token_hash = ? AND tk.expires_at > NOW() LIMIT 1");
   $stmt->execute([hash("sha256", $t)]);
@@ -93,28 +92,17 @@ function is_dept($u, $dept) {
 function is_accounting($u) { return is_dept($u, "ACC"); }
 function is_hr($u) { return is_dept($u, "HR"); }
 
+// Executive permissions are BOD-only. Admin cannot act as a BOD approver.
 function is_executive($u) {
-  $r = strtolower($u["role"] ?? "");
-  $d = strtoupper(trim($u["department_name"] ?? ""));
-  if ($r === "admin") return true;
-  if (str_contains($d, "GIÁM ĐỐC") || str_contains($d, "GIAM DOC") || $d === "BOD" || str_contains($d, "BAN") || str_contains($d, "GIAMDOC")) return true;
-  return false;
+  return is_director($u);
 }
 
 function is_director($u) {
-  $r = strtolower($u["role"] ?? "");
-  if ($r === "admin") return true;
-  $title = mb_strtolower($u["position_name"] ?? "");
-  $dept = mb_strtolower($u["department_name"] ?? "");
-  if (str_contains($dept, "giám đốc") || str_contains($dept, "giam doc") || $dept === "bod") {
-    if (str_contains($title, "thư ký") || str_contains($title, "thu ky") || str_contains($title, "secretary")) {
-      return false;
-    }
-    return true;
-  }
-  return false;
+  return ($u['role'] ?? '') === 'manager'
+    && in_array(mb_strtolower(trim((string)($u['department_name'] ?? ''))), ['bod', 'ban giám đốc', 'ban giam doc', 'phòng ban giám đốc', 'phong ban giam doc'], true)
+    && in_array(mb_strtolower(trim((string)($u['position_name'] ?? ''))),
+      ['giám đốc', 'giam doc', 'phó giám đốc', 'pho giam doc', 'tổng giám đốc', 'tong giam doc', 'ceo', 'director', 'vice director'], true);
 }
-
 // Quan ly nhan su toan cong ty: admin hoac Truong phong HR.
 function is_hr_manager($u) {
   return $u["role"] === "admin" || (is_hr($u) && $u["role"] === "manager");
@@ -134,7 +122,7 @@ function is_payroll_manager($u) {
 // Admin + Ke toan truong.
 function require_payroll(PDO $pdo, $finalize = false) {
   $u = require_login($pdo);
-  if ($u["role"] === "admin" || is_executive($u)) return $u;
+  if ($u["role"] === "admin") return $u;
   if (is_accounting($u)) {
     if ($finalize && $u["role"] !== "manager") {
       err("Chi Ke toan truong moi duoc chot bang luong", 403);
@@ -187,17 +175,31 @@ function notify_vnd($v) {
   return number_format((float)$v, 0, ",", ".") . " ₫";
 }
 
-// Gui thong bao cho TAP NGUOI DUYET cua 1 nhan vien: Admin + manager cung
-// phong voi nhan vien do + toan phong HR. Khong gui cho chinh nhan vien do.
+function notify_bod_approvers(PDO $pdo, int $employeeId, string $type, string $title, string $body, ?int $refId): void {
+  $recips = $pdo->prepare("SELECT e.id, 'manager' AS role, d.name AS department_name, p.title AS position_name
+    FROM employees e JOIN departments d ON d.id=e.department_id
+    JOIN positions p ON p.id=e.position_id AND p.is_active=1 AND (p.department_id IS NULL OR p.department_id=e.department_id)
+    WHERE e.status=1 AND e.role_id=2 AND e.id<>?");
+  $recips->execute([(int)$employeeId]);
+  foreach ($recips->fetchAll(PDO::FETCH_ASSOC) as $approver) {
+    if (is_director($approver)) notify_push($pdo, (int)$approver['id'], $type, $title, $body, $refId);
+  }
+}
+
+// Đơn của trưởng phòng chuyển đến BOD. Đơn nhân viên giữ tuyến duyệt theo phòng.
 // Dung cho don nghi moi va don giai trinh cham cong moi.
 function notify_approvers(PDO $pdo, $employeeId, $type, $title, $body, $refId = null) {
-  $st = $pdo->prepare("SELECT department_id FROM employees WHERE id=?");
+  $st = $pdo->prepare("SELECT department_id, role_id FROM employees WHERE id=?");
   $st->execute([(int)$employeeId]);
-  $deptId = $st->fetchColumn();
-  if ($deptId === false) return;
+  $employee = $st->fetch(PDO::FETCH_ASSOC);
+  if (!$employee) return;
+  if ((int)$employee['role_id'] === 2) {
+    notify_bod_approvers($pdo, $employeeId, $type, $title, $body, $refId);
+    return;
+  }
   $recips = $pdo->prepare("SELECT DISTINCT e.id FROM employees e LEFT JOIN departments d ON d.id=e.department_id
     WHERE e.status=1 AND e.id<>? AND (e.role_id=1 OR (e.role_id=2 AND e.department_id=?) OR d.name='HR')");
-  $recips->execute([(int)$employeeId, (int)$deptId]);
+  $recips->execute([(int)$employeeId, (int)$employee["department_id"]]);
   foreach ($recips->fetchAll(PDO::FETCH_COLUMN) as $rid) {
     notify_push($pdo, (int)$rid, $type, $title, $body, $refId);
   }

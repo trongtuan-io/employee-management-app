@@ -33,7 +33,7 @@ public class HomeActivity extends AppCompatActivity {
     private EmployeeApi api;
     private int myId;
     private TextView tvHomeName, tvHomeRole, tvAttStatus, tvAttDetail, tvFeedStatus, tvNotifyBadge;
-    private Button btnHomeCheckIn, btnHomeCheckOut, btnBioFace, btnBioFinger;
+    private Button btnHomeCheckIn, btnHomeCheckOut, btnBioFace;
     // Hanh dong sinh trac tiep theo: true = cham vao, false = cham ra
     // (renderToday cap nhat theo trang thai hom nay).
     private boolean nextIsIn = true;
@@ -87,38 +87,42 @@ public class HomeActivity extends AppCompatActivity {
         btnHomeCheckIn = findViewById(R.id.btnHomeCheckIn);
         btnHomeCheckOut = findViewById(R.id.btnHomeCheckOut);
         btnBioFace = findViewById(R.id.btnBioFace);
-        btnBioFinger = findViewById(R.id.btnBioFinger);
         btnBioFace.setEnabled(false);
-        btnBioFinger.setEnabled(false);
         findViewById(R.id.tvFaceEnroll).setOnClickListener(v ->
                 startActivity(new Intent(this, FaceEnrollActivity.class)));
         btnBioFace.setOnClickListener(v -> startFaceAttendance());
-        btnBioFinger.setOnClickListener(v -> startFingerprintAttendance());
         ListView lvNews = findViewById(R.id.lvNews);
         newsAdapter = new NewsAdapter();
         lvNews.setAdapter(newsAdapter);
 
         String myRole = TokenManager.getInstance(this).getRole();
         String myDept = TokenManager.getInstance(this).getDepartmentName();
-        boolean isAdmin = "admin".equalsIgnoreCase(myRole);
         tvHomeRole.setText(roleToVietnamese(myRole)
                 + (myDept != null && !myDept.isEmpty() ? " · " + deptToVietnamese(myDept) : ""));
         setupDeptSection(myRole, myDept);
+        View proposals = findViewById(R.id.btnBodProposals);
+        if ("manager".equalsIgnoreCase(myRole) && "BOD".equalsIgnoreCase(myDept)) {
+            api.getProposalAccess().enqueue(new Callback<ApiResponse>() {
+                @Override
+                public void onResponse(Call<ApiResponse> call, Response<ApiResponse> response) {
+                    if (!isFinishing() && response.isSuccessful() && response.body() != null
+                            && response.body().isSuccess()) {
+                        proposals.setVisibility(View.VISIBLE);
+                        proposals.setOnClickListener(view ->
+                                startActivity(new Intent(HomeActivity.this, ProposalApprovalActivity.class)));
+                    }
+                }
 
-        if (isAdmin) {
-            tvAttStatus.setText("Quản trị hệ thống");
-            tvAttDetail.setText("Tài khoản Quản trị viên (Admin) không yêu cầu chấm công vào ra.");
-            btnHomeCheckIn.setVisibility(View.GONE);
-            btnHomeCheckOut.setVisibility(View.GONE);
-            btnBioFace.setVisibility(View.GONE);
-            btnBioFinger.setVisibility(View.GONE);
-        } else {
-            // Mac dinh khoa ca 2 nut cham cong; renderToday() se mo dung nut khi biet trang thai.
-            btnHomeCheckIn.setEnabled(false);
-            btnHomeCheckOut.setEnabled(false);
-            btnHomeCheckIn.setOnClickListener(v -> doAttendance(true));
-            btnHomeCheckOut.setOnClickListener(v -> doAttendance(false));
+                @Override
+                public void onFailure(Call<ApiResponse> call, Throwable error) {}
+            });
         }
+
+        // Mac dinh khoa ca 2 nut cham cong; renderToday() se mo dung nut khi biet trang thai.
+        btnHomeCheckIn.setEnabled(false);
+        btnHomeCheckOut.setEnabled(false);
+        btnHomeCheckIn.setOnClickListener(v -> doAttendance(true));
+        btnHomeCheckOut.setOnClickListener(v -> doAttendance(false));
 
         BottomNavHelper.setup(this, R.id.nav_home);
         loadProfile();
@@ -129,9 +133,7 @@ public class HomeActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!"admin".equalsIgnoreCase(TokenManager.getInstance(this).getRole())) {
-            loadToday();
-        }
+        loadToday();
         loadNotifyBadge();
     }
 
@@ -223,16 +225,16 @@ public class HomeActivity extends AppCompatActivity {
             public void onResponse(Call<AttendanceTodayResponse> c, Response<AttendanceTodayResponse> r) {
                 if (r.isSuccessful() && r.body() != null && r.body().getData() != null) {
                     renderToday(r.body().getData());
-                } else {
-                    tvAttStatus.setText("Lỗi HTTP " + r.code());
-                    tvAttDetail.setText(ApiError.message(r, "Phản hồi server lỗi"));
+                } else if (r.code() != 401) {
+                    tvAttStatus.setText("Không tải được trạng thái chấm công");
+                    tvAttDetail.setText(ApiError.message(r, "Vui lòng thử lại sau"));
                 }
             }
 
             @Override
             public void onFailure(Call<AttendanceTodayResponse> c, Throwable t) {
-                tvAttStatus.setText("Lỗi kết nối");
-                tvAttDetail.setText("Chi tiết: " + (t.getMessage() != null ? t.getMessage() : t.toString()));
+                tvAttStatus.setText("Không tải được trạng thái chấm công");
+                tvAttDetail.setText("Kiểm tra kết nối mạng rồi mở lại Trang chủ.");
             }
         });
     }
@@ -245,7 +247,6 @@ public class HomeActivity extends AppCompatActivity {
             btnHomeCheckIn.setEnabled(true);
             btnHomeCheckOut.setEnabled(false);
             btnBioFace.setEnabled(true);
-            btnBioFinger.setEnabled(true);
         } else if (!d.isCheckedOut()) {
             nextIsIn = false;
             String late = "late".equals(d.getStatus()) ? " (đi muộn)" : "";
@@ -257,7 +258,6 @@ public class HomeActivity extends AppCompatActivity {
             btnHomeCheckIn.setEnabled(false);
             btnHomeCheckOut.setEnabled(true);
             btnBioFace.setEnabled(true);
-            btnBioFinger.setEnabled(true);
         } else {
             tvAttStatus.setText("Đã hoàn thành hôm nay");
             String detail = "Vào " + timeOnly(d.getCheckIn()) + " · Ra " + timeOnly(d.getCheckOut());
@@ -271,7 +271,6 @@ public class HomeActivity extends AppCompatActivity {
             btnHomeCheckIn.setEnabled(false);
             btnHomeCheckOut.setEnabled(false);
             btnBioFace.setEnabled(false);
-            btnBioFinger.setEnabled(false);
         }
     }
 
@@ -279,7 +278,6 @@ public class HomeActivity extends AppCompatActivity {
         if (method == null) return "";
         switch (method) {
             case "face": return "Khuôn mặt";
-            case "fingerprint": return "Vân tay";
             case "gps": return "GPS";
             default: return "";
         }
@@ -303,47 +301,15 @@ public class HomeActivity extends AppCompatActivity {
         faceCaptureLauncher.launch(it);
     }
 
-    // Cham cong bang van tay: BiometricPrompt xac thuc tren may truoc,
-    // thanh cong moi goi API voi method="fingerprint".
-    private void startFingerprintAttendance() {
-        if (myId <= 0) {
-            Toast.makeText(this, "Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (!BiometricHelper.canUseFingerprint(this)) {
-            Toast.makeText(this, "Thiết bị chưa đăng ký vân tay hoặc không có cảm biến vân tay. "
-                    + "Vào Cài đặt của máy để thêm vân tay trước.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        boolean isIn = nextIsIn;
-        BiometricHelper.authenticate(this, isIn ? "Chấm công vào bằng vân tay" : "Chấm công ra bằng vân tay",
-                new BiometricHelper.Callback() {
-                    @Override
-                    public void onSuccess() {
-                        double[] gps = lastKnownLatLng();
-                        CheckinRequest req = new CheckinRequest(myId,
-                                gps != null ? gps[0] : null, gps != null ? gps[1] : null,
-                                "fingerprint", null, true);
-                        submitAttendance(isIn, req);
-                    }
-
-                    @Override
-                    public void onError(String message) {
-                        Toast.makeText(HomeActivity.this, message, Toast.LENGTH_SHORT).show();
-                    }
-                });
-    }
-
     private void submitAttendance(boolean isIn, CheckinRequest req) {
         if (myId <= 0) {
             Toast.makeText(this, "Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại", Toast.LENGTH_SHORT).show();
             return;
         }
-        // Khoa ca 4 nut cham cong trong luc cho server, tranh bam 2 lan gui trung request.
+        // Khoa nut cham cong trong luc cho server, tranh bam 2 lan gui trung request.
         btnHomeCheckIn.setEnabled(false);
         btnHomeCheckOut.setEnabled(false);
         btnBioFace.setEnabled(false);
-        btnBioFinger.setEnabled(false);
         Call<AttendanceResponse> call = isIn
                 ? api.checkIn(req)
                 : api.checkOut(req);
@@ -411,14 +377,14 @@ public class HomeActivity extends AppCompatActivity {
                     if (news.isEmpty()) tvFeedStatus.setText("Chưa có thông báo nào.");
                 } else {
                     tvFeedStatus.setVisibility(View.VISIBLE);
-                    tvFeedStatus.setText("Lỗi tin tức: " + ApiError.message(r, "HTTP " + r.code()));
+                    tvFeedStatus.setText("Không tải được bảng tin.");
                 }
             }
 
             @Override
             public void onFailure(Call<AnnouncementResponse> c, Throwable t) {
                 tvFeedStatus.setVisibility(View.VISIBLE);
-                tvFeedStatus.setText("Lỗi mạng tin tức: " + t.getMessage());
+                tvFeedStatus.setText("Không tải được bảng tin. Kiểm tra kết nối rồi mở lại Trang chủ.");
             }
         });
     }

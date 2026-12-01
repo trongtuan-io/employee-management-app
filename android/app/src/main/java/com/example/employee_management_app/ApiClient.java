@@ -41,10 +41,6 @@ public class ApiClient {
                     String token = TokenManager.getInstance(appCtx).getToken();
                     if (token != null && !token.isEmpty()) {
                         requestBuilder.addHeader("Authorization", "Bearer " + token);
-                        okhttp3.HttpUrl newUrl = original.url().newBuilder()
-                                .addQueryParameter("token", token)
-                                .build();
-                        requestBuilder.url(newUrl);
                     }
 
                     Response response = chain.proceed(requestBuilder.build());

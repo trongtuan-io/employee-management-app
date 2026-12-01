@@ -66,8 +66,10 @@ public class StaffListActivity extends AppCompatActivity {
         // Trang nay chi cho admin/manager: nhan vien bi chan ngay o giao dien
         // (server cung tra 403 nen mo thang bang duong khac cung khong xem duoc).
         String myRole = TokenManager.getInstance(this).getRole();
-        if (!"admin".equalsIgnoreCase(myRole) && !"manager".equalsIgnoreCase(myRole)) {
-            Toast.makeText(this, "Trang Quản lý nhân viên chỉ dành cho quản lý", Toast.LENGTH_LONG).show();
+        boolean hrStaff = "staff".equalsIgnoreCase(myRole)
+                && "HR".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName());
+        if (!"admin".equalsIgnoreCase(myRole) && !"manager".equalsIgnoreCase(myRole) && !hrStaff) {
+            Toast.makeText(this, "Không có quyền xem danh sách nhân viên", Toast.LENGTH_LONG).show();
             startActivity(new Intent(this, HomeActivity.class));
             finish();
             return;
@@ -97,18 +99,14 @@ public class StaffListActivity extends AppCompatActivity {
             cancelStaffCall();
             loadStaff();
         });
-        boolean admin = TokenManager.getInstance(this).isExecutive();
-        int myDeptId = TokenManager.getInstance(this).getDepartmentId();
-        if (!admin && myDeptId > 0) {
-            query = query.withDepartment(myDeptId);
-        }
+        boolean admin = "admin".equalsIgnoreCase(TokenManager.getInstance(this).getRole());
         findViewById(R.id.btnManageDepartments).setVisibility(admin ? View.VISIBLE : View.GONE);
-        findViewById(R.id.btnImportEmployees).setVisibility(admin ? View.VISIBLE : View.GONE);
-        Button btnHistory = findViewById(R.id.btnStaffHistory);
-        if (btnHistory != null) {
-            btnHistory.setVisibility(admin ? View.VISIBLE : View.GONE);
-            btnHistory.setOnClickListener(v -> startActivity(new Intent(this, HrHistoryActivity.class)));
-        }
+        boolean hrMember = "HR".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName())
+                && ("manager".equalsIgnoreCase(myRole) || "staff".equalsIgnoreCase(myRole));
+        findViewById(R.id.btnImportEmployees).setVisibility(hrMember ? View.VISIBLE : View.GONE);
+        findViewById(R.id.btnOpenHrHub).setVisibility(hrMember ? View.VISIBLE : View.GONE);
+        findViewById(R.id.btnOpenHrHub).setOnClickListener(v ->
+                startActivity(new Intent(this, HrHubActivity.class)));
         findViewById(R.id.btnManageDepartments).setOnClickListener(v ->
                 startActivity(new Intent(this, DepartmentActivity.class)));
         findViewById(R.id.btnImportEmployees).setOnClickListener(v ->
@@ -367,39 +365,43 @@ public class StaffListActivity extends AppCompatActivity {
                         return;
                     }
                 }
-                boolean admin = TokenManager.getInstance(StaffListActivity.this).isExecutive();
-                int myDeptId = TokenManager.getInstance(StaffListActivity.this).getDepartmentId();
-
-                departmentAdapter.clear();
-                if (admin) {
-                    departmentAdapter.add(new DepartmentListResponse.Item(0, getString(R.string.staff_all_departments)));
-                    departmentAdapter.addAll(departments);
-                } else {
+                // Manager ngoai HR chi loc nhan vien phong minh. HR, Admin, va Executive (Giam doc/BOD) quan ly toan cong ty.
+                boolean isAdmin = "admin".equalsIgnoreCase(TokenManager.getInstance(StaffListActivity.this).getRole());
+                boolean isExecutive = TokenManager.getInstance(StaffListActivity.this).isExecutive();
+                boolean isHr = "HR".equalsIgnoreCase(TokenManager.getInstance(StaffListActivity.this).getDepartmentName());
+                if ("manager".equalsIgnoreCase(TokenManager.getInstance(StaffListActivity.this).getRole())
+                        && !isHr && !isAdmin && !isExecutive) {
+                    String ownDept = TokenManager.getInstance(StaffListActivity.this).getDepartmentName();
+                    DepartmentListResponse.Item mine = null;
                     for (DepartmentListResponse.Item item : departments) {
-                        if (item.getId() == myDeptId) {
-                            departmentAdapter.add(item);
-                            break;
-                        }
+                        if (item.getName().equalsIgnoreCase(ownDept)) { mine = item; break; }
                     }
-                    if (departmentAdapter.getCount() == 0 && !departments.isEmpty()) {
-                        departmentAdapter.add(departments.get(0));
-                    }
+                    if (mine == null) { showDepartmentError(); return; }
+                    departmentAdapter.clear();
+                    departmentAdapter.add(mine);
+                    departmentName = mine.getName();
+                    departmentSpinner.setSelection(0);
+                    departmentSpinner.setEnabled(false);
+                    departmentMessage.setText("Chỉ hiển thị nhân viên phòng của bạn");
+                    departmentMessage.setVisibility(View.VISIBLE);
+                    changeQuery(query.withDepartment(mine.getId()), false);
+                    return;
                 }
+                departmentAdapter.clear();
+                departmentAdapter.add(new DepartmentListResponse.Item(0, getString(R.string.staff_all_departments)));
+                departmentAdapter.addAll(departments);
                 int selectedPosition = 0;
-                for (int i = 0; i < departmentAdapter.getCount(); i++) {
+                for (int i = 1; i < departmentAdapter.getCount(); i++) {
                     if (departmentAdapter.getItem(i).getId() == query.departmentId) selectedPosition = i;
                 }
                 DepartmentListResponse.Item selected = departmentAdapter.getItem(selectedPosition);
-                if (selected != null) {
-                    departmentName = selected.getName();
-                }
+                departmentName = selected.getName();
                 departmentSpinner.setSelection(selectedPosition);
-                departmentSpinner.setEnabled(admin);
+                departmentSpinner.setEnabled(true);
                 departmentMessage.setText(R.string.staff_departments_empty);
                 departmentMessage.setVisibility(departments.isEmpty() ? View.VISIBLE : View.GONE);
-                if (selected != null) {
-                    changeQuery(query.withDepartment(selected.getId()), false);
-                }
+                // Phong ban da bi xoa: tro ve tat ca phong ban va trang dau.
+                changeQuery(query.withDepartment(selected.getId()), false);
             }
 
             @Override
@@ -413,7 +415,11 @@ public class StaffListActivity extends AppCompatActivity {
 
     private void showDepartmentError() {
         // Giu lua chon da co; van co the chon lai "Tat ca" neu API phong ban loi.
-        departmentSpinner.setEnabled(true);
+        boolean isAdmin = "admin".equalsIgnoreCase(TokenManager.getInstance(this).getRole());
+        boolean isExecutive = TokenManager.getInstance(this).isExecutive();
+        boolean isHr = "HR".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName());
+        boolean isManager = "manager".equalsIgnoreCase(TokenManager.getInstance(this).getRole());
+        departmentSpinner.setEnabled(!isManager || isHr || isAdmin || isExecutive);
         departmentMessage.setText(R.string.staff_departments_error);
         departmentMessage.setVisibility(View.VISIBLE);
         retryDepartments.setVisibility(View.VISIBLE);

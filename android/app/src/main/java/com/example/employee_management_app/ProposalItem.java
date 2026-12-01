@@ -40,6 +40,13 @@ public class ProposalItem {
     @SerializedName("processed_at")
     private String processedAt;
 
+    private int version;
+    @SerializedName("review_note")
+    private String reviewNote;
+
+    public int getVersion() { return version; }
+    public String getReviewNote() { return reviewNote; }
+
     public int getId() { return id; }
     public String getType() { return type; }
     public Integer getEmployeeId() { return employeeId; }
@@ -69,6 +76,7 @@ public class ProposalItem {
     }
 
     public String getStatusLabel() {
+        if ("activated".equals(status)) return "HR đã tạo tài khoản";
         if ("approved".equals(status)) return "Đã duyệt";
         if ("rejected".equals(status)) return "Đã từ chối";
         return "Chờ duyệt";

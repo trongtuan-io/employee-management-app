@@ -30,6 +30,12 @@ public class AdminActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        String accessRole = TokenManager.getInstance(this).getRole();
+        if (!"admin".equalsIgnoreCase(accessRole) && !"manager".equalsIgnoreCase(accessRole)) {
+            startActivity(new Intent(this, HomeActivity.class));
+            finish();
+            return;
+        }
         setContentView(R.layout.activity_admin);
         BottomNavHelper.setup(this, R.id.nav_overview);
 
@@ -48,20 +54,15 @@ public class AdminActivity extends AppCompatActivity {
         // Tong quan qua menu day du nhung khong thay nut nay (API cung se chan).
         String myRole = TokenManager.getInstance(this).getRole();
         if (btnCreateAccount != null) {
-            btnCreateAccount.setVisibility("admin".equalsIgnoreCase(myRole) ? View.VISIBLE : View.GONE);
+            boolean hrManager = "manager".equalsIgnoreCase(myRole)
+                    && "HR".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName());
+            btnCreateAccount.setVisibility(("admin".equalsIgnoreCase(myRole) || hrManager) ? View.VISIBLE : View.GONE);
         }
         Button btnPass = findViewById(R.id.btnAdminChangePass);
         Button btnLogout = findViewById(R.id.btnAdminLogout);
         Button btnExportAtt = findViewById(R.id.btnAdminExportAtt);
         boolean isExec = TokenManager.getInstance(this).isExecutive();
-        Button btnBodDash = findViewById(R.id.btnBodDashboard);
-        if (btnBodDash != null) {
-            btnBodDash.setVisibility(isExec ? android.view.View.VISIBLE : android.view.View.GONE);
-            btnBodDash.setOnClickListener(v ->
-                    startActivity(new Intent(this, BodDashboardActivity.class)));
-        }
-        boolean isPayroll = "admin".equalsIgnoreCase(myRole) || ("ACC".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName()) && "manager".equalsIgnoreCase(myRole));
-        boolean isHrOrAdmin = "admin".equalsIgnoreCase(myRole) || "HR".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName());
+        boolean isPayroll = "admin".equalsIgnoreCase(myRole) || "ACC".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName());
         Button btnProposals = findViewById(R.id.btnAdminProposals);
         if (btnProposals != null) {
             btnProposals.setVisibility(isExec ? android.view.View.VISIBLE : android.view.View.GONE);
@@ -70,7 +71,7 @@ public class AdminActivity extends AppCompatActivity {
         }
         Button btnHrHub = findViewById(R.id.btnAdminHrHub);
         if (btnHrHub != null) {
-            btnHrHub.setVisibility(isHrOrAdmin ? android.view.View.VISIBLE : android.view.View.GONE);
+            btnHrHub.setVisibility(HrUi.hr(this) ? android.view.View.VISIBLE : android.view.View.GONE);
             btnHrHub.setOnClickListener(v ->
                     startActivity(new Intent(this, HrHubActivity.class)));
         }
@@ -79,6 +80,12 @@ public class AdminActivity extends AppCompatActivity {
             btnSalaryOverview.setVisibility(isExec || isPayroll ? android.view.View.VISIBLE : android.view.View.GONE);
             btnSalaryOverview.setOnClickListener(v ->
                     startActivity(new Intent(this, SalaryOverviewActivity.class)));
+        }
+        Button btnBodDashboard = findViewById(R.id.btnAdminBodDashboard);
+        if (btnBodDashboard != null) {
+            btnBodDashboard.setVisibility(isExec ? android.view.View.VISIBLE : android.view.View.GONE);
+            btnBodDashboard.setOnClickListener(v ->
+                    startActivity(new Intent(this, BodDashboardActivity.class)));
         }
         Button btnGps = findViewById(R.id.btnAdminGps);
         if (btnGps != null) {
@@ -236,17 +243,17 @@ public class AdminActivity extends AppCompatActivity {
         layout.addView(edtRadius);
 
         EmployeeApi api = ApiClient.getClient(this).create(EmployeeApi.class);
-        api.getSettings().enqueue(new Callback<java.util.Map<String, String>>() {
+        api.getSettings().enqueue(new Callback<EmployeeApi.SettingsResponse>() {
             @Override
-            public void onResponse(Call<java.util.Map<String, String>> c, Response<java.util.Map<String, String>> r) {
-                if (r.isSuccessful() && r.body() != null) {
-                    java.util.Map<String, String> m = r.body();
+            public void onResponse(Call<EmployeeApi.SettingsResponse> c, Response<EmployeeApi.SettingsResponse> r) {
+                if (r.isSuccessful() && r.body() != null && r.body().getData() != null) {
+                    java.util.Map<String, String> m = r.body().getData();
                     if (m.containsKey("office_lat")) edtLat.setText(m.get("office_lat"));
                     if (m.containsKey("office_lng")) edtLng.setText(m.get("office_lng"));
                     if (m.containsKey("office_radius")) edtRadius.setText(m.get("office_radius"));
                 }
             }
-            @Override public void onFailure(Call<java.util.Map<String, String>> c, Throwable t) {}
+            @Override public void onFailure(Call<EmployeeApi.SettingsResponse> c, Throwable t) {}
         });
 
         new androidx.appcompat.app.AlertDialog.Builder(this)
@@ -288,15 +295,15 @@ public class AdminActivity extends AppCompatActivity {
         layout.addView(edtQuota);
 
         EmployeeApi api = ApiClient.getClient(this).create(EmployeeApi.class);
-        api.getSettings().enqueue(new Callback<java.util.Map<String, String>>() {
+        api.getSettings().enqueue(new Callback<EmployeeApi.SettingsResponse>() {
             @Override
-            public void onResponse(Call<java.util.Map<String, String>> c, Response<java.util.Map<String, String>> r) {
-                if (r.isSuccessful() && r.body() != null) {
-                    java.util.Map<String, String> m = r.body();
+            public void onResponse(Call<EmployeeApi.SettingsResponse> c, Response<EmployeeApi.SettingsResponse> r) {
+                if (r.isSuccessful() && r.body() != null && r.body().getData() != null) {
+                    java.util.Map<String, String> m = r.body().getData();
                     if (m.containsKey("annual_leave_quota")) edtQuota.setText(m.get("annual_leave_quota"));
                 }
             }
-            @Override public void onFailure(Call<java.util.Map<String, String>> c, Throwable t) {}
+            @Override public void onFailure(Call<EmployeeApi.SettingsResponse> c, Throwable t) {}
         });
 
         new androidx.appcompat.app.AlertDialog.Builder(this)

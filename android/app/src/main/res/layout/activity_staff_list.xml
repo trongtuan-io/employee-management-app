@@ -11,18 +11,28 @@
     android:paddingBottom="12dp"
     android:fitsSystemWindows="true">
 
-    <TextView
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/staff_title"
-        android:textColor="@color/text_primary"
-        android:textSize="20sp"
-        android:textStyle="bold" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="12dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="8dp"
+            android:gravity="center"
+            android:text="@string/staff_title"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
         android:text="@string/staff_edit_hint"
         android:textColor="@color/text_secondary"
         android:textSize="13sp" />
@@ -59,6 +69,11 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <Button android:id="@+id/btnOpenHrHub"
+        style="@style/AppButtonSecondary" android:layout_marginTop="8dp"
+        android:text="Mở nghiệp vụ Nhân sự (HR)"
+        android:visibility="gone" />
+
     <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/swFullTextSearch"
         android:layout_width="match_parent"
@@ -80,29 +95,20 @@
             style="@style/AppButtonSecondary"
             android:layout_width="0dp"
             android:layout_height="46dp"
-            android:layout_marginEnd="4dp"
+            android:layout_marginEnd="5dp"
             android:layout_weight="1"
             android:text="Quản lý phòng"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <Button
             android:id="@+id/btnImportEmployees"
             style="@style/AppButtonSecondary"
             android:layout_width="0dp"
             android:layout_height="46dp"
-            android:layout_marginEnd="4dp"
+            android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:text="Nhập Excel"
-            android:textSize="12sp" />
-
-        <Button
-            android:id="@+id/btnStaffHistory"
-            style="@style/AppButtonSecondary"
-            android:layout_width="0dp"
-            android:layout_height="46dp"
-            android:layout_weight="1"
-            android:text="Lịch sử nhân sự"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout

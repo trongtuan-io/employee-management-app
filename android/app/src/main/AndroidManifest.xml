@@ -5,12 +5,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-    <!-- Cham cong sinh trac hoc: camera chup khuon mat + xac thuc van tay -->
+    <!-- Cham cong sinh trac hoc: camera chup khuon mat -->
     <uses-permission android:name="android.permission.CAMERA"/>
-    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
-    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
-    <uses-feature android:name="android.hardware.fingerprint" android:required="false"/>
 
     <application
         android:allowBackup="true"
@@ -51,11 +48,6 @@
 
         <activity
             android:name=".AttendanceReportActivity"
-            android:exported="false">
-        </activity>
-
-        <activity
-            android:name=".BodDashboardActivity"
             android:exported="false">
         </activity>
 
@@ -116,8 +108,16 @@
 
         <activity android:name=".DepartmentActivity" android:exported="false" />
         <activity android:name=".ImportEmployeesActivity" android:exported="false" />
+        <activity android:name=".ImportSheetActivity" android:exported="false" />
         <activity android:name=".CreateAccountActivity" android:exported="false" />
         <activity android:name=".HrHubActivity" android:exported="false" />
+        <activity android:name=".ProposalApprovalActivity" android:exported="false" />
+        <activity android:name=".BodDashboardActivity" android:exported="false" />
+        <activity android:name=".HrProposalsActivity" android:exported="false" />
+        <activity android:name=".HrPersonnelProposalActivity" android:exported="false" />
+        <activity android:name=".HrPositionsActivity" android:exported="false" />
+        <activity android:name=".HrHistoryActivity" android:exported="false" />
+        <activity android:name=".HrDocumentsActivity" android:exported="false" />
         <activity android:name=".HrDetailsActivity" android:exported="false" />
         <activity android:name=".HrDocumentsActivity" android:exported="false" />
         <activity android:name=".HrHistoryActivity" android:exported="false" />

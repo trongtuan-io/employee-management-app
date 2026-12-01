@@ -17,9 +17,6 @@ function announcements_ensure(PDO $pdo) {
     created_by INT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  try {
-    $pdo->exec("ALTER TABLE announcements ADD COLUMN created_by INT NULL");
-  } catch (PDOException $e) { /* column already exists */ }
   $count = (int)$pdo->query("SELECT COUNT(*) FROM announcements")->fetchColumn();
   if ($count === 0) {
     $stmt = $pdo->prepare("INSERT INTO announcements(title, content, created_at) VALUES(?,?,?)");

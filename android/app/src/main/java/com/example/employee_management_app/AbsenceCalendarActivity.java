@@ -29,17 +29,15 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 // Lich vang theo thang: luoi thang to mau ngay co nguoi nghi da duyet +
-// danh sach chi tiet ai vang, phong nao, loai nghi gi. Chon tung ngay de loc danh sach.
+// danh sach chi tiet ai vang, phong nao, loai nghi gi.
 public class AbsenceCalendarActivity extends AppCompatActivity {
     private EmployeeApi api;
     private final List<LeaveCalendarResponse.Item> items = new ArrayList<>();
-    private final List<LeaveCalendarResponse.Item> filteredItems = new ArrayList<>();
     private final Map<Integer, Integer> absentByDay = new HashMap<>();
     private AbsenceAdapter adapter;
-    private TextView tvMonth, tvScope, tvEmpty, tvListTitle;
+    private TextView tvMonth, tvScope, tvEmpty;
     private GridLayout grid;
     private int curMonth, curYear;
-    private int selectedDay = 0; // 0 = hien tat ca trong thang
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,7 +47,6 @@ public class AbsenceCalendarActivity extends AppCompatActivity {
         tvMonth = findViewById(R.id.tvAbsenceMonth);
         tvScope = findViewById(R.id.tvAbsenceScope);
         tvEmpty = findViewById(R.id.tvAbsenceEmpty);
-        tvListTitle = findViewById(R.id.tvAbsenceListTitle);
         grid = findViewById(R.id.gridAbsence);
         ListView lv = findViewById(R.id.lvAbsence);
         adapter = new AbsenceAdapter(this);
@@ -69,7 +66,6 @@ public class AbsenceCalendarActivity extends AppCompatActivity {
         curMonth += delta;
         if (curMonth < 1) { curMonth = 12; curYear--; }
         if (curMonth > 12) { curMonth = 1; curYear++; }
-        selectedDay = 0;
         load();
     }
 
@@ -83,11 +79,12 @@ public class AbsenceCalendarActivity extends AppCompatActivity {
                     items.clear();
                     if (d.getItems() != null) items.addAll(d.getItems());
                     tvScope.setText("company".equals(d.getScope())
-                            ? "Phạm vi: Toàn công ty · Bấm vào ngày để xem ai vắng"
-                            : "Phạm vi: Phòng ban của bạn · Bấm vào ngày để xem ai vắng");
+                            ? "Phạm vi: toàn công ty · Lưới tháng tô màu theo đơn ĐÃ duyệt"
+                            : "Phạm vi: phòng của bạn · Lưới tháng tô màu theo đơn ĐÃ duyệt");
                     buildDayCounts();
                     renderGrid();
-                    filterListBySelectedDay();
+                    adapter.notifyDataSetChanged();
+                    tvEmpty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
                 } else if (r.code() != 401) {
                     Toast.makeText(AbsenceCalendarActivity.this, ApiError.message(r, "Không tải được lịch vắng"), Toast.LENGTH_SHORT).show();
                 }
@@ -100,26 +97,7 @@ public class AbsenceCalendarActivity extends AppCompatActivity {
         });
     }
 
-    private void filterListBySelectedDay() {
-        filteredItems.clear();
-        if (selectedDay <= 0) {
-            filteredItems.addAll(items);
-            if (tvListTitle != null) tvListTitle.setText("Ai vắng trong tháng " + curMonth + "/" + curYear + " (Tổng: " + items.size() + ")");
-        } else {
-            String selectedDateStr = String.format(Locale.US, "%04d-%02d-%02d", curYear, curMonth, selectedDay);
-            for (LeaveCalendarResponse.Item it : items) {
-                if (it.getStartDate() != null && it.getEndDate() != null) {
-                    if (it.getStartDate().compareTo(selectedDateStr) <= 0 && it.getEndDate().compareTo(selectedDateStr) >= 0) {
-                        filteredItems.add(it);
-                    }
-                }
-            }
-            if (tvListTitle != null) tvListTitle.setText("Danh sách vắng ngày " + selectedDay + "/" + curMonth + "/" + curYear + " (" + filteredItems.size() + " người)");
-        }
-        adapter.notifyDataSetChanged();
-        tvEmpty.setVisibility(filteredItems.isEmpty() ? View.VISIBLE : View.GONE);
-    }
-
+    // Dem so nguoi vang DA DUYET theo tung ngay trong thang dang xem.
     private void buildDayCounts() {
         absentByDay.clear();
         Calendar cal = Calendar.getInstance();
@@ -151,20 +129,19 @@ public class AbsenceCalendarActivity extends AppCompatActivity {
         grid.removeAllViews();
         String[] dowNames = {"T2", "T3", "T4", "T5", "T6", "T7", "CN"};
         for (int i = 0; i < 7; i++) {
-            grid.addView(headerCell(dowNames[i]), cellParams(0, i));
+            grid.addView(headerCell(dowNames[i]), cellParams(i));
         }
         Calendar cal = Calendar.getInstance();
         cal.set(curYear, curMonth - 1, 1);
         int daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
         int dow = cal.get(Calendar.DAY_OF_WEEK); // 1=CN, 2=T2 ...
         int offset = (dow + 5) % 7; // so o trong truoc ngay 1 (tuan bat dau tu T2)
-
+        for (int i = 0; i < offset; i++) {
+            grid.addView(new View(this), cellParams(i));
+        }
         Calendar today = Calendar.getInstance();
         for (int day = 1; day <= daysInMonth; day++) {
-            int cellIndex = offset + day - 1;
-            int r = 1 + cellIndex / 7;
-            int c = cellIndex % 7;
-            final int thisDay = day;
+            int col = (offset + day - 1) % 7;
             TextView tv = new TextView(this);
             Integer count = absentByDay.get(day);
             tv.setText(count != null ? day + "\n" + count + " vắng" : String.valueOf(day));
@@ -172,33 +149,17 @@ public class AbsenceCalendarActivity extends AppCompatActivity {
             tv.setTextSize(12);
             tv.setPadding(2, 6, 2, 6);
             tv.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
-
             if (count != null) {
                 tv.setBackgroundResource(R.drawable.bg_badge_pending);
                 tv.setTypeface(null, Typeface.BOLD);
             }
-            if (thisDay == selectedDay) {
-                tv.setBackgroundResource(R.drawable.bg_badge_approved);
-                tv.setTextColor(ContextCompat.getColor(this, R.color.white));
-                tv.setTypeface(null, Typeface.BOLD);
-            } else if (thisDay == today.get(Calendar.DAY_OF_MONTH)
+            if (day == today.get(Calendar.DAY_OF_MONTH)
                     && curMonth == today.get(Calendar.MONTH) + 1
                     && curYear == today.get(Calendar.YEAR)) {
                 tv.setTextColor(ContextCompat.getColor(this, R.color.primary));
                 tv.setTypeface(null, Typeface.BOLD);
             }
-
-            tv.setOnClickListener(v -> {
-                if (selectedDay == thisDay) {
-                    selectedDay = 0; // Bấm lại ngày cũ thì hủy chọn -> xem toàn bộ tháng
-                } else {
-                    selectedDay = thisDay;
-                }
-                renderGrid();
-                filterListBySelectedDay();
-            });
-
-            grid.addView(tv, cellParams(r, c));
+            grid.addView(tv, cellParams(col));
         }
     }
 
@@ -213,9 +174,8 @@ public class AbsenceCalendarActivity extends AppCompatActivity {
         return tv;
     }
 
-    private GridLayout.LayoutParams cellParams(int row, int col) {
+    private GridLayout.LayoutParams cellParams(int col) {
         GridLayout.LayoutParams p = new GridLayout.LayoutParams();
-        p.rowSpec = GridLayout.spec(row);
         p.columnSpec = GridLayout.spec(col, 1f);
         p.width = 0;
         p.height = GridLayout.LayoutParams.WRAP_CONTENT;
@@ -228,15 +188,15 @@ public class AbsenceCalendarActivity extends AppCompatActivity {
 
         AbsenceAdapter(Context ctx) { inflater = LayoutInflater.from(ctx); }
 
-        @Override public int getCount() { return filteredItems.size(); }
-        @Override public Object getItem(int position) { return filteredItems.get(position); }
-        @Override public long getItemId(int position) { return filteredItems.get(position).getId(); }
+        @Override public int getCount() { return items.size(); }
+        @Override public Object getItem(int position) { return items.get(position); }
+        @Override public long getItemId(int position) { return items.get(position).getId(); }
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             View v = convertView;
             if (v == null) v = inflater.inflate(R.layout.item_absence, parent, false);
-            LeaveCalendarResponse.Item item = filteredItems.get(position);
+            LeaveCalendarResponse.Item item = items.get(position);
             TextView tvName = v.findViewById(R.id.tvAbsName);
             TextView tvBadge = v.findViewById(R.id.tvAbsBadge);
             TextView tvDetail = v.findViewById(R.id.tvAbsDetail);

@@ -1,11 +1,12 @@
 package com.example.employee_management_app;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -31,6 +32,7 @@ public class ProposalApprovalActivity extends AppCompatActivity {
     private TextView tvMessage;
     private ListView lvProposals;
     private EmployeeApi api;
+    private Call<ProposalListResponse> listCall;
     private final List<ProposalItem> proposals = new ArrayList<>();
     private ArrayAdapter<ProposalItem> adapter;
 
@@ -89,11 +91,12 @@ public class ProposalApprovalActivity extends AppCompatActivity {
         proposals.clear();
         adapter.notifyDataSetChanged();
 
-        api.getProposals(status.isEmpty() ? null : status, type.isEmpty() ? null : type)
-                .enqueue(new Callback<ProposalListResponse>() {
+        if (listCall != null) listCall.cancel();
+        listCall = api.getProposals(status.isEmpty() ? null : status, type.isEmpty() ? null : type);
+        listCall.enqueue(new Callback<ProposalListResponse>() {
                     @Override
                     public void onResponse(Call<ProposalListResponse> c, Response<ProposalListResponse> r) {
-                        if (isFinishing() || isDestroyed()) return;
+                        if (c != listCall || isFinishing() || isDestroyed()) return;
                         if (r.isSuccessful() && r.body() != null && r.body().isSuccess() && r.body().getData() != null) {
                             proposals.addAll(r.body().getData());
                             adapter.notifyDataSetChanged();
@@ -105,7 +108,7 @@ public class ProposalApprovalActivity extends AppCompatActivity {
 
                     @Override
                     public void onFailure(Call<ProposalListResponse> c, Throwable t) {
-                        if (!isFinishing()) {
+                        if (c == listCall && !isFinishing() && !isDestroyed()) {
                             tvMessage.setText("Lỗi kết nối: " + t.getMessage());
                         }
                     }
@@ -127,21 +130,37 @@ public class ProposalApprovalActivity extends AppCompatActivity {
             sb.append("\nNgười duyệt: ").append(item.getApproverName());
         }
 
+        if (item.getReviewNote() != null && !item.getReviewNote().isEmpty()) {
+            sb.append("\nPhản hồi BOD: ").append(item.getReviewNote());
+        }
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle("Chi tiết Đề xuất #" + item.getId())
                 .setMessage(sb.toString())
                 .setNegativeButton("Đóng", null);
 
         if ("pending".equals(item.getStatus())) {
-            builder.setPositiveButton("Phê duyệt", (dlg, which) -> processProposal(item, "approved"));
-            builder.setNeutralButton("Từ chối", (dlg, which) -> processProposal(item, "rejected"));
+            boolean recruitment = "new_hire".equals(item.getType()) || "recruitment".equals(item.getType());
+            EditText note = new EditText(this);
+            note.setHint(recruitment ? "Ghi chú quyết định tuyển dụng" : "Ghi chú (tùy chọn)");
+            if (recruitment) {
+                android.widget.LinearLayout review = new android.widget.LinearLayout(this);
+                review.setOrientation(android.widget.LinearLayout.VERTICAL);
+                HrUi.secondary(review, "Xem giấy tờ ứng viên", () -> startActivity(
+                        HrDocumentsActivity.candidateIntent(this, item.getId(), false)));
+                review.addView(note);
+                builder.setView(review);
+            } else builder.setView(note);
+            builder.setPositiveButton("Phê duyệt", (dlg, which) ->
+                    processProposal(item, "approved", note.getText().toString().trim()));
+            builder.setNeutralButton("Từ chối", (dlg, which) ->
+                    processProposal(item, "rejected", note.getText().toString().trim()));
         }
 
         builder.show();
     }
 
-    private void processProposal(ProposalItem item, String status) {
-        api.approveProposal(new ProposalApproveRequest(item.getId(), status))
+    private void processProposal(ProposalItem item, String status, String note) {
+        api.approveProposal(new ProposalApproveRequest(item.getId(), item.getVersion(), status, note))
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(Call<ApiResponse> c, Response<ApiResponse> r) {

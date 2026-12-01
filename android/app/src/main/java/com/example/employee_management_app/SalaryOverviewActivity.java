@@ -47,7 +47,7 @@ public class SalaryOverviewActivity extends AppCompatActivity {
     private EditText etMonth, etYear;
     private TextView tvSummary, tvTotal, tvCompare;
     private Button btnAction;
-    private boolean isAdmin;
+    private boolean canManage;
     private boolean canFinalize;
     private boolean canEditPolicies;
     private int curMonth, curYear;
@@ -68,14 +68,15 @@ public class SalaryOverviewActivity extends AppCompatActivity {
         TokenManager tm = TokenManager.getInstance(this);
         String role = tm.getRole();
         String dept = tm.getDepartmentName();
-        isAdmin = tm.isExecutive();
-        boolean isPayroll = "admin".equalsIgnoreCase(role) || ("ACC".equalsIgnoreCase(dept) && "manager".equalsIgnoreCase(role));
-        if (!isAdmin && !isPayroll) {
-            Toast.makeText(this, "Chỉ Giám đốc, Kế toán trưởng và Admin mới có quyền truy cập bảng lương toàn công ty!", Toast.LENGTH_LONG).show();
+        boolean isAccounting = "ACC".equalsIgnoreCase(dept);
+        boolean isAdmin = "admin".equalsIgnoreCase(role);
+        canManage = isAdmin || isAccounting;
+        if (!tm.isExecutive() && !canManage) {
+            Toast.makeText(this, "Bạn không có quyền xem bảng lương tổng hợp", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
-        canFinalize = isAdmin || isPayroll;
+        canFinalize = isAdmin || (isAccounting && "manager".equalsIgnoreCase(role));
         canEditPolicies = canFinalize;
 
         etMonth = findViewById(R.id.etOverviewMonth);
@@ -196,13 +197,14 @@ public class SalaryOverviewActivity extends AppCompatActivity {
 
     private void updateTotals() {
         int calculated = 0, finalized = 0, bodApproved = 0, paidCount = 0;
-        double totalNet = 0;
+        double totalNet = 0, awaitingApprovalNet = 0;
         for (SalaryOverviewResponse.Item it : items) {
             if (it.hasSalary()) {
                 calculated++;
                 totalNet += SalaryListResponse.Item.num(it.getNetSalary());
                 if (it.isFinalized()) finalized++;
                 if (it.isBodApproved()) bodApproved++;
+                else if (it.isFinalized()) awaitingApprovalNet += SalaryListResponse.Item.num(it.getNetSalary());
                 if (it.isPaid()) paidCount++;
             }
         }
@@ -218,7 +220,7 @@ public class SalaryOverviewActivity extends AppCompatActivity {
                     btnAction.setVisibility(View.VISIBLE);
                     btnAction.setEnabled(true);
                     btnAction.setText("Phê duyệt bảng lương (Giám đốc)");
-                    final double finalNet = totalNet;
+                    final double finalNet = awaitingApprovalNet;
                     btnAction.setOnClickListener(v -> promptBodApproveSalary(finalNet));
                 } else if (bodApproved > 0) {
                     btnAction.setVisibility(View.VISIBLE);
@@ -309,19 +311,38 @@ public class SalaryOverviewActivity extends AppCompatActivity {
     private void promptDisburseSalary() {
         new AlertDialog.Builder(this)
                 .setTitle("Giải ngân lương tháng " + curMonth + "/" + curYear)
-                .setMessage("Bảng lương đã được Giám đốc phê duyệt. Bạn có chắc chắn muốn tiến hành GIẢI NGÂN / ĐÁNH DẤU ĐÃ TRẢ LƯƠNG cho toàn bộ nhân viên?")
+                .setMessage("Xác nhận đánh dấu đã trả cho các dòng lương Ban Giám đốc đã phê duyệt?")
                 .setPositiveButton("Giải ngân", (dialog, which) -> {
-                    int count = 0;
-                    for (SalaryOverviewResponse.Item it : items) {
-                        if (it.hasSalary() && it.isBodApproved() && !it.isPaid()) {
-                            count++;
-                            api.paidSalary(new SalaryPaidRequest(it.getSalaryId(), 1)).enqueue(new Callback<ApiResponse>() {
-                                @Override public void onResponse(Call<ApiResponse> c, Response<ApiResponse> r) { loadOverview(); }
-                                @Override public void onFailure(Call<ApiResponse> c, Throwable t) {}
-                            });
-                        }
+                    List<Integer> salaryIds = new ArrayList<>();
+                    for (SalaryOverviewResponse.Item item : items) {
+                        if (item.isBodApproved() && !item.isPaid()) salaryIds.add(item.getSalaryId());
                     }
-                    Toast.makeText(this, "Đã khởi chạy giải ngân " + count + " bảng lương!", Toast.LENGTH_SHORT).show();
+                    if (salaryIds.isEmpty()) return;
+                    btnAction.setEnabled(false);
+                    Callback<ApiResponse> callback = new Callback<ApiResponse>() {
+                        private int remaining = salaryIds.size();
+                        private int failed;
+
+                        private void completed(boolean success) {
+                            if (!success) failed++;
+                            if (--remaining != 0 || isFinishing() || isDestroyed()) return;
+                            String message = "Đã đánh dấu trả lương " + (salaryIds.size() - failed) + "/" + salaryIds.size() + " dòng";
+                            if (failed > 0) message += ". Còn " + failed + " dòng cần kiểm tra.";
+                            Toast.makeText(SalaryOverviewActivity.this, message, Toast.LENGTH_LONG).show();
+                            loadOverview();
+                        }
+
+                        @Override public void onResponse(Call<ApiResponse> call, Response<ApiResponse> response) {
+                            completed(response.isSuccessful() && response.body() != null && response.body().isSuccess());
+                        }
+
+                        @Override public void onFailure(Call<ApiResponse> call, Throwable error) {
+                            completed(false);
+                        }
+                    };
+                    for (int id : salaryIds) {
+                        api.paidSalary(new SalaryPaidRequest(id, 1)).enqueue(callback);
+                    }
                 })
                 .setNegativeButton("Hủy", null)
                 .show();
@@ -471,9 +492,9 @@ public class SalaryOverviewActivity extends AppCompatActivity {
         i.putExtra(p + "standard_days", item.getStandardDays());
         i.putExtra(p + "finalized", item.isFinalized());
         i.putExtra(p + "bod_approved", item.isBodApproved());
-        i.putExtra(p + "can_manage", true);
+        i.putExtra(p + "can_manage", canManage);
         i.putExtra(p + "can_finalize", canFinalize);
-        i.putExtra(p + "is_admin", isAdmin);
+        i.putExtra(p + "is_admin", "admin".equalsIgnoreCase(TokenManager.getInstance(this).getRole()));
         startActivity(i);
     }
 

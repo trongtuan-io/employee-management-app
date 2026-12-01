@@ -16,12 +16,6 @@
         android:paddingEnd="16dp"
         android:paddingTop="14dp">
 
-        <Button
-            android:id="@+id/btnBackProfile"
-            style="@style/AppButtonSmall"
-            android:text="← Quay lại"
-            android:contentDescription="Quay lại màn hình trước" />
-
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -373,18 +367,6 @@
                     android:layout_height="wrap_content"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/btnDeleteProfileEmployee"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_button_danger"
-                    android:text="Xóa tài khoản nhân viên"
-                    android:textColor="@color/white"
-                    android:textSize="14sp"
-                    android:visibility="gone" />
             </LinearLayout>
 
             <LinearLayout
@@ -470,6 +452,22 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
+            <Button android:id="@+id/btnHrFullProfile"
+                style="@style/AppButtonSecondary" android:layout_marginTop="10dp"
+                android:text="Thông tin cá nhân và công việc mở rộng" />
+            <Button android:id="@+id/btnHrDocuments"
+                style="@style/AppButtonSecondary" android:layout_marginTop="8dp"
+                android:text="Giấy tờ nhân sự" />
+            <TextView android:id="@+id/tvHrDocumentProgress"
+                style="@style/AppSubtitle"
+                android:layout_marginTop="4dp"
+                android:visibility="gone" />
+            <Button android:id="@+id/btnHrProposal"
+                style="@style/AppButtonSecondary" android:layout_marginTop="8dp"
+                android:text="Đề xuất nhân sự - chờ BOD" android:visibility="gone" />
+            <Button android:id="@+id/btnHrHistory"
+                style="@style/AppButtonSecondary" android:layout_marginTop="8dp"
+                android:text="Lịch sử nhân sự" android:visibility="gone" />
             <Button
             android:id="@+id/btnProfileLogout"
             style="@style/AppButtonDanger"

@@ -3,6 +3,7 @@ require_once __DIR__ . "/db.php";
 require_once __DIR__ . "/auth_guard.php";
 require_once __DIR__ . "/positions_logic.php";
 require_once __DIR__ . "/employee_validation.php";
+require_once __DIR__ . "/hr_proposals_lib.php";
 $a = $_GET["action"] ?? ""; $m = $_SERVER["REQUEST_METHOD"];
 
 if ($a === "login" && $m === "POST") {
@@ -15,7 +16,11 @@ if ($a === "login" && $m === "POST") {
   $st = $pdo->prepare("SELECT COUNT(*) FROM login_attempts WHERE username=? AND ip=? AND attempted_at > DATE_SUB(NOW(), INTERVAL 10 MINUTE)");
   $st->execute([$username, $ip]);
   if ((int)$st->fetchColumn() >= 10) err("Dang nhap sai qua nhieu lan, vui long thu lai sau 10 phut", 429);
-  $stmt = $pdo->prepare("SELECT e.*, r.name AS role_name, d.name AS department_name FROM employees e LEFT JOIN roles r ON e.role_id=r.id LEFT JOIN departments d ON d.id=e.department_id WHERE e.username=? LIMIT 1");
+  $stmt = $pdo->prepare("SELECT e.*, LOWER(r.name) AS role_name, d.name AS department_name, p.title AS position_name
+    FROM employees e LEFT JOIN roles r ON e.role_id=r.id LEFT JOIN departments d ON e.department_id=d.id
+    LEFT JOIN positions p ON p.id=e.position_id AND p.is_active=1
+    AND (p.department_id IS NULL OR p.department_id=e.department_id)
+    WHERE e.username=? LIMIT 1");
   $stmt->execute([$username]);
   $u = $stmt->fetch(PDO::FETCH_ASSOC);
   // User khong ton tai van chay password_verify voi hash gia de thoi gian phan hoi deu nhau.
@@ -27,41 +32,40 @@ if ($a === "login" && $m === "POST") {
   if ((int)$u["status"] === 0) err("Tai khoan da bi khoa", 403);
   $pdo->prepare("DELETE FROM login_attempts WHERE username=? AND ip=?")->execute([$username, $ip]);
   unset($u["password_hash"]);
+  $u["can_approve_bod"] = is_director(["role" => $u["role_name"]] + $u);
   $u["token"] = auth_issue_token($pdo, $u["id"]); // Token that ngau nhien, server luu hash (auth_guard.php)
   out($u);
 }
 if ($a === "register" && $m === "POST") {
-  // Tao tai khoan la viec cua admin/manager dang dang nhap (app mo man nay tu AdminActivity).
-  $me = require_role($pdo, ["admin", "manager"]);
-  $b = body();
-  $isExec = $me["role"] === "admin" || is_executive($me);
-  if ((int)($b["role_id"] ?? 3) !== 3 && !$isExec) err("Chi Admin va Ban Giam Doc moi tao duoc tai khoan admin/manager", 403);
-  // Manager (MOI phong) thuong: chi tao nhan vien thuong cho PHONG MINH.
-  if ($me["role"] === "manager" && !$isExec) {
-    $b["role_id"] = 3;
-    $b["department_id"] = (int)$me["department_id"];
+  // Reuse existing Android CreateAccount screen as recruitment proposal for HR.
+  // Never store or return a password until BOD approves and account activation exists.
+  $me=require_login($pdo);
+  $b=body();
+  if($me['role']==='admin' && (int)($b['role_id']??0)===1){
+      hr_require_migration($pdo);
+      // Pure technical administrator account, not ordinary employee recruitment.
+      // This branch cannot create staff/manager or set any salary.
+      if(empty($b['password'])||!is_string($b['password'])||strlen($b['password'])<8)err('Mat khau quan tri it nhat 8 ky tu',422);
+      $username=employee_username($b['username']??null);$email=employee_email($b['email']??null);
+      $name=employee_name($b['full_name']??null);
+      $dep=hr_fk($pdo,'departments',$b['department_id']??null);
+      try{
+          $pdo->beginTransaction();
+          $stmt=$pdo->prepare('INSERT INTO employees(username,password_hash,full_name,phone,email,base_salary,status,role_id,department_id) VALUES(?,?,?,?,?,0,1,1,?)');
+          $stmt->execute([$username,password_hash($b['password'],PASSWORD_BCRYPT),$name,empty($b['phone'])?null:employee_phone($b['phone']),$email,$dep]);
+          $id=(int)$pdo->lastInsertId();
+          hr_record_history($pdo,(int)$me['id'],$id,'account.admin.created',null,['technical_admin'=>true,'username'=>$username]);
+          $pdo->commit();out(['id'=>$id,'technical_account'=>true]);
+      }catch(PDOException $e){if($pdo->inTransaction())$pdo->rollBack();err($e->getCode()==='23000'?'Username/email da ton tai':'Khong tao duoc tai khoan quan tri',409);}
   }
-  if (empty($b["username"]) || empty($b["password"]) || empty($b["full_name"]) || empty($b["email"])) err("Thieu username/password/full_name/email");
-  if (!is_string($b["password"]) || strlen($b["password"]) < 6) err("Mat khau it nhat 6 ky tu");
-  if (isset($b["base_salary"]) && (!is_scalar($b["base_salary"]) || !is_numeric($b["base_salary"]) || (float)$b["base_salary"] < 0)) err("Luong co ban khong hop le", 422);
-  // Chuan hoa + validate dinh dang nhu duong import (truoc day email/username sai dinh dang van luu).
-  try {
-    $b["username"] = employee_username($b["username"]);
-    $b["full_name"] = employee_name($b["full_name"]);
-    $b["email"] = employee_email($b["email"]);
-    if (isset($b["phone"]) && $b["phone"] !== null && $b["phone"] !== "") $b["phone"] = employee_phone($b["phone"]);
-  } catch (InvalidArgumentException $e) { err($e->getMessage(), 422); }
-  positions_ensure($pdo);
-  $posId = validate_position_for_department($pdo, $b["position_id"] ?? null, $b["department_id"] ?? null, $isExec);
-  $hash = password_hash($b["password"], PASSWORD_BCRYPT);
-  try {
-    $stmt = $pdo->prepare("INSERT INTO employees(username,password_hash,full_name,phone,email,base_salary,status,role_id,department_id,position_id) VALUES(?,?,?,?,?,?,?,?,?,?)");
-    $stmt->execute([$b["username"], $hash, $b["full_name"], $b["phone"] ?? null, $b["email"], $b["base_salary"] ?? 0, 1, $b["role_id"] ?? 3, $b["department_id"] ?? null, $posId]);
-    out(["id" => $pdo->lastInsertId()]);
-  } catch (Exception $e) {
-    if ($e instanceof PDOException && $e->getCode() === "23000") err("Username/Email da ton tai", 409);
-    err("Khong tao duoc tai khoan", 500);
-  }
+  if(!hr_employee_actor($me))err('Ho so tuyen dung can HR de xuat, BOD phe duyet',403);
+  hr_require_migration($pdo);
+  if(isset($b['role_id'])&&(int)$b['role_id']!==3)err('Tuyen nhan vien moi chi duoc de xuat role staff',403);
+  unset($b['password']);
+  $b['reason']=$b['reason']??'De xuat tuyen dung tu man hinh tao tai khoan';
+  try{$pdo->beginTransaction();$r=hr_save_proposal($pdo,$me,'recruitment',$b);$pdo->commit();out($r);}
+  catch(InvalidArgumentException $e){if($pdo->inTransaction())$pdo->rollBack();err($e->getMessage(),422);}
+  catch(PDOException $e){if($pdo->inTransaction())$pdo->rollBack();err($e->getCode()==='23000'?'Ho so tuyen dung trung':'Khong tao duoc de xuat',$e->getCode()==='23000'?409:500);}
 }
 if ($a === "change-password" && $m === "POST") {
   $me = require_login($pdo); // Chi duoc doi mat khau cua chinh minh

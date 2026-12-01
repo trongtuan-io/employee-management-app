@@ -27,7 +27,6 @@ function positions_ensure(PDO $pdo) {
       return $v === false ? null : (int)$v;
     };
     $it = $deptId("IT"); $hr = $deptId("HR");
-    $bod = $deptId("Ban Giám đốc") ?: $deptId("Phòng Ban Giám đốc") ?: $deptId("BOD");
     // Seed cac phong ban nghiep vu (migration 007): Ke toan, Kinh doanh,
     // Marketing, Hanh chinh - Van hanh, Cham soc khach hang. INSERT IGNORE theo
     // UNIQUE name nen goi lai nhieu lan van an toan; phong da co thi giu nguyen.
@@ -43,12 +42,10 @@ function positions_ensure(PDO $pdo) {
     // Gan phong cho cac chuc vu seed san co (chi khi chua gan).
     if ($it) $pdo->prepare("UPDATE positions SET department_id = ? WHERE title IN ('Developer','Tester') AND department_id IS NULL")->execute([$it]);
     if ($hr) $pdo->prepare("UPDATE positions SET department_id = ? WHERE title = 'HR Staff' AND department_id IS NULL")->execute([$hr]);
-    if ($bod) $pdo->prepare("UPDATE positions SET department_id = ? WHERE title IN ('Giám đốc', 'Phó Giám đốc', 'Thư ký') AND (department_id IS NULL OR department_id <> ?)")->execute([$bod, $bod]);
     // Bo sung cac chuc vu chuan tieng Viet (INSERT IGNORE theo UNIQUE title).
     $seed = [
       ["Trưởng phòng IT", $it], ["Trưởng phòng HR", $hr],
-      ["Giám đốc", $bod], ["Phó Giám đốc", $bod], ["Thư ký", $bod],
-      ["Thực tập sinh", null], ["Quản trị hệ thống", $bod],
+      ["Thực tập sinh", null], ["Quản trị hệ thống", null],
       // Chuc vu cac phong nghiep vu moi (migration 007).
       ["Kế toán trưởng", $acc], ["Kế toán viên", $acc], ["Kế toán lương", $acc],
       ["Trưởng phòng Kinh doanh", $sales], ["Nhân viên kinh doanh", $sales],
@@ -76,25 +73,13 @@ function positions_ensure(PDO $pdo) {
 
 // Kiem tra chuc vu co hop le voi phong ban cua nhan vien khong.
 // Tra ve position_id da chuan hoa (null neu khong gan). Loi -> err() 422.
-function validate_position_for_department(PDO $pdo, $positionId, $departmentId, $isExecutive = true) {
+function validate_position_for_department(PDO $pdo, $positionId, $departmentId) {
   if ($positionId === null || $positionId === "" || (int)$positionId === 0) return null;
   $positionId = (int)$positionId;
-  $s = $pdo->prepare("SELECT id, title, department_id FROM positions WHERE id = ? LIMIT 1");
+  $s = $pdo->prepare("SELECT id, department_id FROM positions WHERE id = ? LIMIT 1");
   $s->execute([$positionId]);
   $pos = $s->fetch(PDO::FETCH_ASSOC);
   if (!$pos) err("Chuc vu khong ton tai", 422);
-
-  $title = mb_strtolower($pos["title"] ?? "");
-  if (!$isExecutive && (
-      str_contains($title, "quản trị") || str_contains($title, "admin") ||
-      str_contains($title, "giám đốc") || str_contains($title, "giam doc") ||
-      str_contains($title, "trưởng phòng") || str_contains($title, "truong phong") ||
-      str_contains($title, "quản lý") || str_contains($title, "quan ly") ||
-      str_contains($title, "trưởng nhóm") || str_contains($title, "truong nhom")
-  )) {
-    err("Chức vụ cấp cao hoặc quản lý chỉ có Ban Giám đốc mới được bổ nhiệm", 403);
-  }
-
   $posDept = $pos["department_id"] === null ? null : (int)$pos["department_id"];
   $empDept = ($departmentId === null || $departmentId === "") ? null : (int)$departmentId;
   if ($posDept !== null && $posDept !== $empDept) {

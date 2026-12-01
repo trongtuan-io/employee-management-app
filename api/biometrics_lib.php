@@ -23,7 +23,9 @@ function bio_ensure_schema(PDO $pdo) {
     embedding TEXT NOT NULL,
     model VARCHAR(50) NOT NULL DEFAULT 'facenet-128',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_employee_faces_emp FOREIGN KEY (employee_id)
+      REFERENCES employees(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   // Cot phuong thuc cham cong tren bang attendances (migration 011; tu tao
   // o day de DB chua chay migration van dung duoc).

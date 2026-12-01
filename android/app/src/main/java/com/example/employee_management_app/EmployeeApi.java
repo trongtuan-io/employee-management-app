@@ -10,6 +10,15 @@ import retrofit2.http.Query;
 import retrofit2.http.Header;
 
 public interface EmployeeApi {
+    @GET("proposals.php?action=access")
+    Call<ApiResponse> getProposalAccess();
+
+    @GET("proposals.php?action=list")
+    Call<ProposalListResponse> getProposals(@Query("status") String status, @Query("type") String type);
+
+    @POST("proposals.php?action=approve")
+    Call<ApiResponse> approveProposal(@Body ProposalApproveRequest request);
+
     // Ho so chi tiet 1 nhan vien
     @GET("employees.php?action=detail")
     Call<EmployeeDetailResponse> getDetail(@Query("id") int employeeId);
@@ -86,6 +95,25 @@ public interface EmployeeApi {
     Call<EmployeeImportResponse> importEmployees(@Part("requester_id") okhttp3.RequestBody requesterId,
                                                   @Part okhttp3.MultipartBody.Part file);
 
+
+    // Task 22: keep this separate from the team's other employee APIs.
+    @Multipart
+    @POST("import_batches.php?action=sync")
+    Call<EmployeeBatchResponse> syncImportBatch(
+            @Part("requester_id") okhttp3.RequestBody requesterId,
+            @Part("batch_id") okhttp3.RequestBody batchId,
+            @Part okhttp3.MultipartBody.Part file);
+
+    @POST("import_batches.php?action=rollback")
+    Call<EmployeeBatchResponse> rollbackImportBatch(@Body ImportBatchActionRequest request);
+
+    @GET("import_batches.php?action=list")
+    Call<EmployeeBatchResponse> getImportBatchHistory(@Query("requester_id") int requesterId);
+
+    @GET("import_batches.php?action=detail")
+    Call<EmployeeBatchResponse> getImportBatchDetail(
+            @Query("requester_id") int requesterId, @Query("batch_id") long batchId);
+
     @GET("employees.php?action=departments")
     Call<DepartmentListResponse> getDepartments();
 
@@ -96,6 +124,10 @@ public interface EmployeeApi {
     // Khoa / mo tai khoan (admin moi phong / manager cung phong)
     @POST("employees.php?action=set-status")
     Call<ApiResponse> setStatus(@Body SetStatusRequest request);
+
+    // Only admin may delete employee; server verifies role and identity.
+    @POST("employees.php?action=delete")
+    Call<ApiResponse> deleteEmployee(@Body DeleteEmployeeRequest request);
 
     // Upload anh dai dien
     @Multipart
@@ -201,12 +233,17 @@ public interface EmployeeApi {
     Call<ApiResponse> deleteSalaryPolicy(@Body SalaryFinalizeRequest request);
 
     @GET("settings.php?action=get")
-    Call<java.util.Map<String, String>> getSettings();
+    Call<SettingsResponse> getSettings();
+
+    class SettingsResponse extends ApiResponse {
+        private java.util.Map<String, String> data;
+        public java.util.Map<String, String> getData() { return data; }
+    }
 
     @POST("settings.php?action=save")
     Call<ApiResponse> saveSettings(@Body java.util.Map<String, String> settings);
 
-    // Phân hệ BOD (bod.php)
+    // Phan he BOD (bod.php) - Dashboard Ban Giam doc (chuyen tu nhanh vu_ngoc_BOD cua Ngoc, 27/11/2026)
     @GET("bod.php?action=dashboard")
     Call<BodDashboardResponse> getBodDashboard();
 
@@ -227,12 +264,6 @@ public interface EmployeeApi {
 
     @GET("bod.php?action=export-report")
     Call<okhttp3.ResponseBody> exportBodReport(@Query("month") int month, @Query("year") int year);
-
-    @GET("proposals.php?action=list")
-    Call<ProposalListResponse> getProposals(@Query("status") String status, @Query("type") String type);
-
-    @POST("proposals.php?action=approve")
-    Call<ApiResponse> approveProposal(@Body ProposalApproveRequest request);
 
     // Trang chu: trang thai cham cong hom nay + bang tin cong ty
     @GET("attendances.php?action=today")

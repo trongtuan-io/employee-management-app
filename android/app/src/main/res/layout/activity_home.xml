@@ -135,30 +135,14 @@
                     android:text="Chấm công ra" />
             </LinearLayout>
 
-            <!-- Cham cong sinh trac hoc: 2 nut nay lam DUNG hanh dong dang
-                 den luot (vao khi chua vao, ra khi dang trong ca) -->
-            <LinearLayout
+            <!-- Cham cong sinh trac hoc -->
+            <Button
+                android:id="@+id/btnBioFace"
+                style="@style/AppButtonSecondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnBioFace"
-                    style="@style/AppButtonSecondary"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="6dp"
-                    android:text="🙂 Khuôn mặt" />
-
-                <Button
-                    android:id="@+id/btnBioFinger"
-                    style="@style/AppButtonSecondary"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:text="👆 Vân tay" />
-            </LinearLayout>
+                android:text="🙂 Chấm công bằng khuôn mặt" />
 
             <TextView
                 android:id="@+id/tvFaceEnroll"
@@ -180,6 +164,13 @@
         </LinearLayout>
 
         <!-- Khoi nghiep vu theo phong ban (chi hien voi quan ly / phong chuyen mon) -->
+        <Button
+            android:id="@+id/btnBodProposals"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Phê duyệt nhân sự"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/layoutDeptSection"
             style="@style/AppCard"
