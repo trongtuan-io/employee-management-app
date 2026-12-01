@@ -92,6 +92,13 @@ public class BodDashboardActivity extends AppCompatActivity {
         chartLeavesDept = findViewById(R.id.chartLeavesByDept);
         chartMovements = findViewById(R.id.chartMovements);
 
+        chartDeptEmp.setNoDataText("Chưa có dữ liệu nhân sự theo phòng ban");
+        chartSalaryHistory.setNoDataText("Chưa có dữ liệu quỹ lương 6 tháng");
+        chartStructure.setNoDataText("Chưa có dữ liệu cơ cấu nhân sự");
+        chartAttendanceStatus.setNoDataText("Chưa có dữ liệu chuyên cần");
+        chartLeavesDept.setNoDataText("Chưa có dữ liệu nghỉ phép trong tháng này");
+        chartMovements.setNoDataText("Chưa có dữ liệu biến động nhân sự");
+
         // Click KPI Cards to drill down
         findViewById(R.id.cardTotalEmployees).setOnClickListener(v ->
                 startActivity(new Intent(this, StaffListActivity.class)));
@@ -154,7 +161,11 @@ public class BodDashboardActivity extends AppCompatActivity {
     }
 
     private void renderDeptEmployeesChart(List<BodEmployeeStatsResponse.DeptItem> list) {
-        if (list == null || list.isEmpty()) return;
+        if (list == null || list.isEmpty()) {
+            chartDeptEmp.clear();
+            chartDeptEmp.invalidate();
+            return;
+        }
         List<BarEntry> entries = new ArrayList<>();
         List<String> labels = new ArrayList<>();
 
@@ -232,7 +243,11 @@ public class BodDashboardActivity extends AppCompatActivity {
     }
 
     private void renderSalaryHistoryChart(List<BodSalaryStatsResponse.Item> list) {
-        if (list == null || list.isEmpty()) return;
+        if (list == null || list.isEmpty()) {
+            chartSalaryHistory.clear();
+            chartSalaryHistory.invalidate();
+            return;
+        }
         List<Entry> entries = new ArrayList<>();
         List<String> labels = new ArrayList<>();
 
@@ -316,7 +331,11 @@ public class BodDashboardActivity extends AppCompatActivity {
     }
 
     private void renderLeaveStatsChart(List<BodLeaveStatsResponse.Item> list) {
-        if (list == null || list.isEmpty()) return;
+        if (list == null || list.isEmpty()) {
+            chartLeavesDept.clear();
+            chartLeavesDept.invalidate();
+            return;
+        }
         List<BarEntry> entries = new ArrayList<>();
         List<String> labels = new ArrayList<>();
 
@@ -361,7 +380,11 @@ public class BodDashboardActivity extends AppCompatActivity {
     }
 
     private void renderMovementsChart(List<BodMovementsResponse.Item> list) {
-        if (list == null || list.isEmpty()) return;
+        if (list == null || list.isEmpty()) {
+            chartMovements.clear();
+            chartMovements.invalidate();
+            return;
+        }
         List<BarEntry> entriesHires = new ArrayList<>();
         List<String> labels = new ArrayList<>();
 

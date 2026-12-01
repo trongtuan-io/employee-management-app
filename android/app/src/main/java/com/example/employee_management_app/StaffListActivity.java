@@ -365,9 +365,12 @@ public class StaffListActivity extends AppCompatActivity {
                         return;
                     }
                 }
-                // Manager ngoai HR chi loc nhan vien phong minh. HR quan ly toan cong ty.
+                // Manager ngoai HR chi loc nhan vien phong minh. HR, Admin, va Executive (Giam doc/BOD) quan ly toan cong ty.
+                boolean isAdmin = "admin".equalsIgnoreCase(TokenManager.getInstance(StaffListActivity.this).getRole());
+                boolean isExecutive = TokenManager.getInstance(StaffListActivity.this).isExecutive();
+                boolean isHr = "HR".equalsIgnoreCase(TokenManager.getInstance(StaffListActivity.this).getDepartmentName());
                 if ("manager".equalsIgnoreCase(TokenManager.getInstance(StaffListActivity.this).getRole())
-                        && !"HR".equalsIgnoreCase(TokenManager.getInstance(StaffListActivity.this).getDepartmentName())) {
+                        && !isHr && !isAdmin && !isExecutive) {
                     String ownDept = TokenManager.getInstance(StaffListActivity.this).getDepartmentName();
                     DepartmentListResponse.Item mine = null;
                     for (DepartmentListResponse.Item item : departments) {
@@ -412,9 +415,11 @@ public class StaffListActivity extends AppCompatActivity {
 
     private void showDepartmentError() {
         // Giu lua chon da co; van co the chon lai "Tat ca" neu API phong ban loi.
-        departmentSpinner.setEnabled(!"manager".equalsIgnoreCase(
-                TokenManager.getInstance(this).getRole())
-                || "HR".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName()));
+        boolean isAdmin = "admin".equalsIgnoreCase(TokenManager.getInstance(this).getRole());
+        boolean isExecutive = TokenManager.getInstance(this).isExecutive();
+        boolean isHr = "HR".equalsIgnoreCase(TokenManager.getInstance(this).getDepartmentName());
+        boolean isManager = "manager".equalsIgnoreCase(TokenManager.getInstance(this).getRole());
+        departmentSpinner.setEnabled(!isManager || isHr || isAdmin || isExecutive);
         departmentMessage.setText(R.string.staff_departments_error);
         departmentMessage.setVisibility(View.VISIBLE);
         retryDepartments.setVisibility(View.VISIBLE);

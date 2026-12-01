@@ -18,3 +18,8 @@ google-services.json
 # Config chua thong tin nhay cam (chi giu ban local, dung file .example lam mau)
 api/mail_config.php
 api/sms_config.php
+# Android Studio - cau hinh rieng tren may
+.idea/
+android/.idea/
+# File sao luu database co du lieu noi bo
+/database/employee_management_backup.sql
